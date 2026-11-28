@@ -35,7 +35,7 @@ Sitewatch ist ein Go-Programm mit serverseitig gerenderter Oberfläche und SQLit
 ```sh
 sudo install -d -m 0755 /etc/apt/keyrings
 sudo curl -fsSL https://cgoit.github.io/sitewatch/key.asc -o /etc/apt/keyrings/sitewatch.asc
-echo "deb [signed-by=/etc/apt/keyrings/sitewatch.asc] https://cgoit.github.io/sitewatch stable main" | sudo tee /etc/apt/sources.list.d/sitewatch.list
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/sitewatch.asc] https://cgoit.github.io/sitewatch stable main" | sudo tee /etc/apt/sources.list.d/sitewatch.list
 sudo apt update
 sudo apt install sitewatch-agent    # auf den Servern mit Sites
 sudo apt install sitewatch          # auf dem Server des Dashboards

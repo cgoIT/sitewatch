@@ -53,7 +53,7 @@ cat > index.html <<EOF
 <p>Pakete <code>sitewatch</code> und <code>sitewatch-agent</code> für Debian/Ubuntu (amd64, arm64). Quelltext: <a href="https://github.com/cgoIT/sitewatch">github.com/cgoIT/sitewatch</a>.</p>
 <pre>sudo install -d -m 0755 /etc/apt/keyrings
 sudo curl -fsSL $BASE_URL/key.asc -o /etc/apt/keyrings/sitewatch.asc
-echo "deb [signed-by=/etc/apt/keyrings/sitewatch.asc] $BASE_URL $SUITE main" | sudo tee /etc/apt/sources.list.d/sitewatch.list
+echo "deb [arch=\$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/sitewatch.asc] $BASE_URL $SUITE main" | sudo tee /etc/apt/sources.list.d/sitewatch.list
 sudo apt update
 sudo apt install sitewatch-agent   # oder: sitewatch</pre>
 </body></html>
