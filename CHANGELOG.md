@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.0](https://github.com/cgoIT/sitewatch/compare/v1.13.0...v1.14.0) (2026-11-28)
+
+
+### Features
+
+* Auftrag „Server: Neustart“ (reboot) für Hosts ([75843d2](https://github.com/cgoIT/sitewatch/commit/75843d2ac454a768819b313db746202d57f01b42))
+
 ## [1.13.0](https://github.com/cgoIT/sitewatch/compare/v1.12.0...v1.13.0) (2026-11-28)
 
 
