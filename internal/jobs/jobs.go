@@ -104,6 +104,8 @@ var Actions = []Action{
 
 	{Name: "maintenance-on", Label: "Contao: Wartungsmodus einschalten", Console: []string{"contao:maintenance-mode", "enable"}, Kinds: contao, Level: TypeID},
 	{Name: "apt-upgrade", Label: "apt: Updates einspielen (upgrade)", Host: aptUpgrade, Kinds: host, Timeout: 25 * time.Minute, Level: TypeID},
+	// +1: erst in einer Minute, damit der Agent das Ende des Auftrags noch melden kann; abbrechen nur auf dem Server (shutdown -c).
+	{Name: "reboot", Label: "Server: Neustart (in 1 Minute)", Host: []string{"shutdown", "-r", "+1"}, Kinds: host, Level: TypeID},
 	{Name: "contao-update", Label: "Contao: Update (Snapshot, composer update, Migration)", Site: []string{"contao:update"}, Kinds: contao, Timeout: 25 * time.Minute, Level: TypeID},
 }
 

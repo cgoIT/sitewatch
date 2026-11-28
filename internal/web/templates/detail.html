@@ -58,7 +58,7 @@
       <dt>nginx</dt><dd class="mono">{{if .R.Host.Nginx}}{{.R.Host.Nginx}}{{else}}–{{end}}</dd>
       <dt>Letztes Backup</dt><dd class="mono">{{if .R.Site.LastBackup}}{{fmtTime .R.Site.LastBackup}}{{else}}–{{end}}</dd>
       <dt>TLS läuft ab</dt><dd class="mono">{{if .R.Site.TLSExpires}}{{fmtDate .R.Site.TLSExpires}}{{else}}–{{end}}</dd>
-    </dl></div></section>
+    </dl>{{if .Offer.Has "reboot"}}<p style="margin-bottom:0"><a class="btn danger" style="text-decoration:none" href="/jobs/new?site={{.R.Site.ID}}&amp;action=reboot">Server neu starten …</a></p>{{end}}</div></section>
     {{else}}
     <section class="card"><h2>Stack</h2><div class="pad"><dl class="kv">
       <dt>Contao</dt><dd class="mono">{{if .R.Site.Contao}}{{.R.Site.Contao}}{{else}}–{{end}}</dd>

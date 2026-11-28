@@ -397,12 +397,13 @@ func TestRefreshesConfigBeforeJudgingJob(t *testing.T) {
 	}
 }
 
-// hostTools legt Stubs für journalctl, systemd-run und systemctl in den PATH; systemctl is-failed gelingt nur für failed.service.
+// hostTools legt Stubs für journalctl, shutdown, systemd-run und systemctl in den PATH; systemctl is-failed gelingt nur für failed.service.
 func hostTools(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()
 	for name, script := range map[string]string{
 		"journalctl":  `echo "journal: $*"`,
+		"shutdown":    `echo "shutdown: $*"`,
 		"systemd-run": `echo "run: $*"`,
 		"systemctl":   `[ "$1 $2 $3" = "is-failed --quiet failed.service" ]`,
 	} {
@@ -439,9 +440,12 @@ func TestHostActions(t *testing.T) {
 	if st, out := job("h2", "srv", "apt-upgrade", ""); st != "running,ok" || !strings.Contains(out, "--setenv=DEBIAN_FRONTEND=noninteractive apt-get -y") || !strings.HasSuffix(strings.TrimSpace(out), "--with-new-pkgs upgrade") {
 		t.Errorf("apt-upgrade: %s %q", st, out)
 	}
+	if st, out := job("h3", "srv", "reboot", ""); st != "running,ok" || !strings.Contains(out, "shutdown: -r +1") {
+		t.Errorf("reboot: %s %q", st, out)
+	}
 	// Abgelehnt: Unit nicht fehlgeschlagen, Option statt Unit, fehlende oder überzählige Angabe, Host-Aktion auf einer Contao-Site.
 	for i, c := range [][3]string{{"srv", "journal-unit", "ok.service"}, {"srv", "journal-unit", "--file=/etc/shadow"}, {"srv", "journal-unit", ""},
-		{"srv", "apt-update", "failed.service"}, {"cgo", "apt-update", ""}} {
+		{"srv", "apt-update", "failed.service"}, {"cgo", "apt-update", ""}, {"cgo", "reboot", ""}} {
 		if st, out := job(fmt.Sprintf("x%d", i), c[0], c[1], c[2]); st != "rejected" || out != "" {
 			t.Errorf("%v: %s %q", c, st, out)
 		}

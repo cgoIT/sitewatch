@@ -172,12 +172,14 @@ Ein kompromittiertes Dashboard kann nie mehr auslösen. Auf der Agentenseite wä
 |---|---|
 | Anzeigen (ein Klick) | `site-status`, `site-doctor`, `site-validate-config`, `contao-snapshot-list`, `db-list`, `apt-update`, `journal-unit` |
 | Ändern (Bestätigungsseite) | `contao-cache-refresh`, `contao-filesync`, `contao-snapshot`, `db-snapshot`, `site-restart`, `maintenance-off` |
-| Site-ID abtippen | `maintenance-on`, `contao-update`, `apt-upgrade` |
+| Site-ID abtippen | `maintenance-on`, `contao-update`, `apt-upgrade`, `reboot` |
 
 Für `host`-Einträge gibt es `apt-update` (`apt-get update`), `apt-upgrade` (`apt-get -y --with-new-pkgs upgrade`, ohne Rückfragen;
 geänderte Konfigurationsdateien bleiben erhalten; läuft über `systemd-run` als eigene Unit, damit ein Update des Agenten selbst dpkg nicht
 unterbricht, und läuft deshalb auch nach einem Abbruch in Sitewatch zu Ende; startet das Update den Agenten neu, endet der Auftrag in Sitewatch als
-„Agent meldet sich nicht mehr“, obwohl apt durchläuft). `apt-upgrade` läuft als root: lokal nur freischalten, wo es gebraucht wird und `journal-unit` (`journalctl -n 200 -u <unit>`). `journal-unit` ist die einzige
+„Agent meldet sich nicht mehr“, obwohl apt durchläuft). `apt-upgrade` läuft als root: lokal nur freischalten, wo es gebraucht wird, `reboot` (`shutdown -r +1`: der Server startet nach
+einer Minute neu, damit der Auftrag noch als erfolgreich gemeldet wird; abbrechen lässt sich das nur auf dem Server mit `shutdown -c`;
+lässt sich auch auf der Detailseite auslösen) und `journal-unit` (`journalctl -n 200 -u <unit>`). `journal-unit` ist die einzige
 Aktion mit einer Angabe: Sitewatch bietet nur Units an, die der letzte Report als fehlgeschlagen nennt, und der Agent führt sie nur
 aus, wenn `systemctl is-failed` das bestätigt. Updates und das Journal lassen sich auch direkt auf der Detailseite auslösen.
 
