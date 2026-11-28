@@ -531,6 +531,7 @@ func (s *Server) detail(w http.ResponseWriter, r *http.Request) {
 		"Day":  day, "DayLabel": dayLabel(day), "Days": dayOptions(days, day),
 		"Maintenance": maintenanceLabel(rep.Site.MaintenanceMode, rep.Site.MaintenanceSince),
 		"Orphan":      s.orphan(id),
+		"ShellURL":    s.shellURL(id),
 		"ProbeLines":  s.probeLines(id),
 		"Uptime":      s.detailUptime(id),
 	})

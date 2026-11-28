@@ -20,6 +20,7 @@
     <label class="f">Anzeigename<input name="s{{.N}}_name" value="{{.Name}}"></label>
     <label class="f">Art<select name="s{{.N}}_kind">{{$k := .Kind}}{{range $o := kinds}}<option{{if eq $o $k}} selected{{end}}>{{$o}}</option>{{end}}</select></label>
     <label class="f">URL<input name="s{{.N}}_url" value="{{.URL}}"></label>
+    <label class="f">Webshell-URL (nur host, https; Link auf der Detailseite)<input name="s{{.N}}_shell_url" value="{{.ShellURL}}" placeholder="https://ssh.example.org"></label>
     <label class="f">Projektverzeichnis (absolut)<input name="s{{.N}}_path" value="{{.Path}}"></label>
     <label class="f">Backup-Verzeichnis<input name="s{{.N}}_backup_dir" value="{{.BackupDir}}"></label>
     <label class="f">Backup-Dateimaske<input name="s{{.N}}_backup_glob" value="{{.BackupGlob}}" placeholder="*"></label>

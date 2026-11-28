@@ -441,3 +441,46 @@ func TestAgentSitesCollapsedByDefault(t *testing.T) {
 		t.Errorf("bei einem Fehler müssen alle Sites offen sein")
 	}
 }
+
+func TestAgentShellURL(t *testing.T) {
+	srv, pub := setupAgents(t)
+	tok, err := srv.Agents.Create("server1", srv.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	form := url.Values{"count": {"1"}, "s0_id": {"box"}, "s0_kind": {"host"}, "s0_shell_url": {"https://ssh.example.org/box"}}
+	for _, bad := range []string{"http://ssh.example.org", "javascript:alert(1)", "https://user:pw@ssh.example.org", "https://"} {
+		form.Set("s0_shell_url", bad)
+		if w := do(srv, "POST", "/agents/server1", form, nil); w.Code != 422 {
+			t.Errorf("%q angenommen: %d", bad, w.Code)
+		}
+	}
+	form.Set("s0_shell_url", "https://ssh.example.org/box")
+	if w := do(srv, "POST", "/agents/server1", form, nil); w.Code != http.StatusSeeOther {
+		t.Fatalf("Speichern: %d %s", w.Code, w.Body.String())
+	}
+	if w := do(srv, "GET", "/agents/server1", nil, nil); !strings.Contains(w.Body.String(), `value="https://ssh.example.org/box"`) || strings.Contains(w.Body.String(), "shell_url&#34;") {
+		t.Error("Formular ohne Adresse oder Vorschau mit shell_url")
+	}
+	w := do(srv, "GET", "/api/v1/agent/config", nil, map[string]string{"Authorization": "Bearer " + tok})
+	var env sign.Envelope
+	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+		t.Fatal(err)
+	}
+	p, err := sign.Verify(pub, env, "server1", srv.Now(), srv.Now())
+	if err != nil || strings.Contains(string(p.Config), "shell_url") {
+		t.Fatalf("Auslieferung: %v %s", err, p.Config)
+	}
+	rep := report.Report{Schema: 1, Agent: report.Agent{Type: "go-host"}, CollectedAt: srv.Now(), Site: report.Site{ID: "box", Kind: "host"}}
+	if w := post(srv, tok, rep); w.Code != http.StatusNoContent {
+		t.Fatalf("Report: %d", w.Code)
+	}
+	if w := do(srv, "GET", "/sites/box", nil, nil); !strings.Contains(w.Body.String(), `href="https://ssh.example.org/box" target="_blank" rel="noopener noreferrer"`) {
+		t.Errorf("Link fehlt: %d", w.Code)
+	}
+	form.Set("s0_kind", "php")
+	form.Set("s0_path", "/var/www/box")
+	if w := do(srv, "POST", "/agents/server1", form, nil); w.Code != 422 {
+		t.Errorf("shell_url bei php angenommen: %d", w.Code)
+	}
+}

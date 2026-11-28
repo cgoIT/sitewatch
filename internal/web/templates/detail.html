@@ -7,6 +7,7 @@
   <a href="/" style="font-size:13px;text-decoration:none">← Alle Sites</a>
   <h1 style="margin:8px 0 0;font-size:26px;font-weight:600">{{.R.Site.Name}} <span class="badge {{.Status.Level}}" style="vertical-align:middle">{{.Status.Icon}} {{.Status.Label}}</span></h1>
   <div class="sub" style="margin-top:4px">{{.R.Site.URL}} · Host {{.R.Host.Name}} · letzte Meldung {{.Seen}} · Agent {{.R.Agent.Type}} {{.R.Agent.Version}}</div>
+  {{if .ShellURL}}<div style="margin-top:8px"><a class="btn" href="{{.ShellURL}}" target="_blank" rel="noopener noreferrer" title="{{.ShellURL}}" style="display:inline-block;text-decoration:none">Shell öffnen ↗</a></div>{{end}}
   {{if .Status.Reasons}}<ul class="reasons">{{range .Status.Reasons}}<li>{{.}}</li>{{end}}</ul>{{end}}
 </div>
 {{if .Days}}<form method="get" class="hist"><label>Historische Werte anzeigen <select name="day">{{range .Days}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label> <button type="submit">Anzeigen</button></form>{{end}}

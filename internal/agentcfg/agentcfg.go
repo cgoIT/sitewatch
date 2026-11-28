@@ -41,6 +41,8 @@ type Site struct {
 	SMART     *bool    `json:"smart,omitempty"` // nur false erlaubt = keine SMART-Abfrage (z. B. VM); wirkt nur bei Host-Infos
 	Token     string   `json:"token,omitempty"`
 	TokenFile string   `json:"token_file,omitempty"`
+	// ShellURL: Link zur Webshell eines Hosts, nur für die Oberfläche; Sitewatch ruft ihn nie auf und liefert ihn nicht an den Agenten.
+	ShellURL string `json:"shell_url,omitempty"`
 }
 
 type file struct {
@@ -154,6 +156,14 @@ func checkSite(i int, s Site) error {
 	}
 	if s.Kind != "contao" && s.Kind != "php" && s.Kind != "host" {
 		return fmt.Errorf("site %q: kind muss contao, php oder host sein", s.ID)
+	}
+	if s.ShellURL != "" {
+		if s.Kind != "host" {
+			return fmt.Errorf("site %q: shell_url gilt nur für Sites der Art host", s.ID)
+		}
+		if u, err := url.Parse(s.ShellURL); len(s.ShellURL) > 300 || err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+			return fmt.Errorf("site %q: shell_url muss mit https:// beginnen, ohne Zugangsdaten, höchstens 300 Zeichen", s.ID)
+		}
 	}
 	if s.Kind != "host" && s.Path == "" {
 		return fmt.Errorf("site %q: path fehlt", s.ID)

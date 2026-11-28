@@ -63,6 +63,15 @@ func (r Remote) Validate(roots []string) error {
 	return nil
 }
 
+// ForAgent liefert die Konfiguration ohne die Felder, die nur die Oberfläche braucht (ältere Agenten lehnen unbekannte Felder ab).
+func (r Remote) ForAgent() Remote {
+	r.Sites = append([]Site(nil), r.Sites...)
+	for i := range r.Sites {
+		r.Sites[i].ShellURL = ""
+	}
+	return r
+}
+
 // under: p liegt in (oder ist) einem der Verzeichnisse. Der Vergleich geht über saubere Pfade, "/var/www-x" liegt nicht in "/var/www".
 func under(p string, roots []string) bool {
 	p = filepath.Clean(p)

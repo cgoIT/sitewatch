@@ -32,6 +32,25 @@ func (s *Server) siteIDs() ([]string, error) {
 	return slices.Compact(ids), err
 }
 
+// shellURL: die vom Admin gepflegte Webshell-Adresse der Site (Agent-Konfiguration, nie der Report); leer = kein Link.
+func (s *Server) shellURL(id string) string {
+	if s.Agents == nil {
+		return ""
+	}
+	as, err := s.Agents.List()
+	if err != nil {
+		log.Printf("agents: %v", err)
+	}
+	for _, a := range as {
+		for _, st := range a.Config.Sites {
+			if st.ID == id {
+				return st.ShellURL
+			}
+		}
+	}
+	return ""
+}
+
 // agentByToken liefert den Agenten zum Token.
 func (s *Server) agentByToken(token string) (agents.Agent, bool) {
 	if s.Agents == nil {
@@ -68,7 +87,7 @@ func (s *Server) agentConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.Now()
-	env, err := sign.Config(s.SignKey, a.ID, now, a.Config)
+	env, err := sign.Config(s.SignKey, a.ID, now, a.Config.ForAgent())
 	if err != nil {
 		log.Printf("agents: signieren: %v", err)
 		http.Error(w, "interner Fehler", http.StatusInternalServerError)
@@ -228,7 +247,7 @@ func (s *Server) showToken(w http.ResponseWriter, r *http.Request, id, tok strin
 type siteForm struct {
 	N                                                int
 	ID, Name, Kind, URL, Path, BackupDir, BackupGlob string
-	SiteDir, Ignore                                  string
+	SiteDir, Ignore, ShellURL                        string
 	Host, NoNginx, NoMariaDB, NoSMART                bool
 	Actions                                          []actionBox // nur bei bestehenden Sites und mit Aufträgen
 }
@@ -241,7 +260,7 @@ type actionBox struct {
 
 func (s *Server) toForm(i int, st agentcfg.Site, agent string) siteForm {
 	f := siteForm{N: i, ID: st.ID, Name: st.Name, Kind: st.Kind, URL: st.URL, Path: st.Path, BackupDir: st.BackupDir,
-		BackupGlob: st.BackupGlob, SiteDir: st.Env["SITE_DIR"], Ignore: strings.Join(st.IgnoreUpdates, "\n"), Host: st.Host,
+		BackupGlob: st.BackupGlob, SiteDir: st.Env["SITE_DIR"], Ignore: strings.Join(st.IgnoreUpdates, "\n"), Host: st.Host, ShellURL: st.ShellURL,
 		NoNginx: st.Nginx != nil && !*st.Nginx, NoMariaDB: st.MariaDB != nil && !*st.MariaDB, NoSMART: st.SMART != nil && !*st.SMART}
 	if s.jobsUI() {
 		ann, _ := s.announced(agent)
@@ -267,7 +286,7 @@ func (s *Server) editPage(w http.ResponseWriter, a agents.Agent, cfg agentcfg.Re
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; script-src 'nonce-"+nonce+"'; base-uri 'none'; form-action 'self'")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(code)
-	preview, _ := json.MarshalIndent(a.Config, "", "  ") // der gespeicherte Stand, nicht die ungespeicherten Eingaben
+	preview, _ := json.MarshalIndent(a.Config.ForAgent(), "", "  ") // der gespeicherte Stand, nicht die ungespeicherten Eingaben
 	s.render(w, "agent.html", map[string]any{"Preview": string(preview), "TTLDays": int(sign.TTL.Hours() / 24), "Now": s.Now(), "Expires": s.Now().Add(sign.TTL), "Agent": a, "Interval": cfg.Interval, "IgnoreUA": strings.Join(cfg.IgnoreUserAgents, "\n"), "Sites": forms, "Count": len(forms),
 		"Error": msg, "Fetched": s.fetchedText(a.ID), "Channel": s.channelText(a.ID), "Nonce": nonce})
 }
@@ -310,7 +329,7 @@ func parseSites(r *http.Request) agentcfg.Remote {
 			continue
 		}
 		st := agentcfg.Site{ID: f("id"), Name: f("name"), Kind: f("kind"), URL: f("url"), Path: f("path"),
-			BackupDir: f("backup_dir"), BackupGlob: f("backup_glob"), Host: f("host") != ""}
+			BackupDir: f("backup_dir"), BackupGlob: f("backup_glob"), Host: f("host") != "", ShellURL: f("shell_url")}
 		for _, act := range jobs.Actions { // in der Reihenfolge der Liste; Unbekanntes fällt weg
 			if slices.Contains(r.Form[fmt.Sprintf("s%d_act", i)], act.Name) {
 				st.Actions = append(st.Actions, act.Name)

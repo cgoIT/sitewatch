@@ -127,6 +127,11 @@ Für Server, die ohne Dashboard-Konfiguration laufen sollen, gibt es `sitewatch-
 **Art einer Site (`kind`):** `contao` (Contao-Konsole, Migrationen, Cron), `php` (sonstige PHP-Site) und `host` (nur
 Servermesswerte: Speicherplatz, nginx, MariaDB; erscheint als eigener Eintrag).
 
+**Webshell-Link (nur `host`-Einträge):** Bietest du für einen Server eine Webshell im Browser an (z. B. über Pangolin), trägst du
+im Dashboard unter „Agenten“ die „Webshell-URL“ der Site ein (nur `https`, ohne Zugangsdaten). Die Detailseite zeigt dann
+„Shell öffnen“, der Link öffnet einen neuen Tab. Sitewatch ruft die Adresse nie auf und liefert sie nicht an den Agenten.
+Anmeldung und zweiter Faktor sind Sache des Dienstes dahinter.
+
 **SMART und RAID (nur `host`-Einträge):** Der Agent fragt die Platten über `smartctl` ab und liest Linux-Software-RAIDs aus
 `/proc/mdstat`. Dafür gilt:
 
