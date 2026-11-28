@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.0](https://github.com/cgoIT/sitewatch/compare/v1.12.0...v1.13.0) (2026-11-28)
+
+
+### Features
+
+* Webshell-Link für Hosts auf der Detailseite ([7ed7a21](https://github.com/cgoIT/sitewatch/commit/7ed7a210d0bf41c04eed933f6bdad9f83a2e3779))
+
 ## [1.12.0](https://github.com/cgoIT/sitewatch/compare/v1.11.0...v1.12.0) (2026-11-22)
 
 
