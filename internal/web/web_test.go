@@ -572,3 +572,13 @@ func TestDetailShowsTrafficAndHostJournal(t *testing.T) {
 		t.Errorf("Host-Detailseite ohne SSH-Zähler oder Kernel-Meldungen")
 	}
 }
+
+func TestOverviewCountsPHPErrors(t *testing.T) {
+	srv, tok, now := setup(t)
+	post(srv, tok, report.Report{Schema: 1, CollectedAt: now, Site: report.Site{ID: "kunde-c", Name: "Kunde C", Kind: "php"},
+		Errors: []report.LogError{{Time: now, Count: 30}, {Time: now, Count: 10}}})
+	rows, _, err := srv.rows(nil)
+	if err != nil || len(rows) != 1 || rows[0].Errors != "40" {
+		t.Fatalf("Fehlerspalte: %+v, %v", rows, err)
+	}
+}

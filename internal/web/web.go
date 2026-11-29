@@ -260,6 +260,14 @@ func (s *Server) rows(base map[string]store.Sample) ([]row, tiles, error) {
 		if rw.Orphan {
 			rw.Reasons = append(rw.Reasons, "Gehört zu keinem Agenten mehr (verwaist), auf der Detailseite entfernbar")
 		}
+		n := 0
+		for _, le := range rep.Errors {
+			n += le.Count
+		}
+		// PHP-Sites ohne Treffer bleiben "–": der Report sagt nicht, ob dort überhaupt Logs gelesen wurden.
+		if n > 0 || rep.Site.Kind == "contao" {
+			rw.Errors = fmt.Sprint(n)
+		}
 		if rep.Site.Kind == "contao" {
 			if rep.Agent.Type != report.AgentContaoBundle { // das Bundle prüft keine Updates: "–" statt einer falschen 0
 				rw.Updates = fmt.Sprint(rep.Site.OpenUpdates())
@@ -267,11 +275,6 @@ func (s *Server) rows(base map[string]store.Sample) ([]row, tiles, error) {
 				rw.UpdatesTrend = updatesArrow(rep.Site.OpenUpdates(), b, ok, now)
 				t.Updates += rep.Site.OpenUpdates()
 			}
-			n := 0
-			for _, le := range rep.Errors {
-				n += le.Count
-			}
-			rw.Errors = fmt.Sprint(n)
 			t.Contao++
 		} else if rep.Site.Kind == "php" {
 			t.PHP++
