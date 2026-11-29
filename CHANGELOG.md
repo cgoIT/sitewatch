@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.1](https://github.com/cgoIT/sitewatch/compare/v1.14.0...v1.14.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* Fehler (24 h) in der Übersicht auch für PHP-Sites zählen ([0c4a69e](https://github.com/cgoIT/sitewatch/commit/0c4a69e093a20f290df0ee37705cc4031cc39bbf))
+
 ## [1.14.0](https://github.com/cgoIT/sitewatch/compare/v1.13.0...v1.14.0) (2026-11-28)
 
 
