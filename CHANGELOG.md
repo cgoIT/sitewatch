@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.0](https://github.com/cgoIT/sitewatch/compare/v1.14.1...v1.15.0) (2026-12-01)
+
+
+### Features
+
+* eigene User-Agents „Sitewatch/&lt;Version&gt;“ und „Sitewatch-Agent/&lt;Version&gt;“ ([7437dd6](https://github.com/cgoIT/sitewatch/commit/7437dd656f00ac2fee032b7fdcac4997ee9d9e81))
+
 ## [1.14.1](https://github.com/cgoIT/sitewatch/compare/v1.14.0...v1.14.1) (2026-11-29)
 
 
