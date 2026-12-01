@@ -68,6 +68,9 @@ type Prober struct {
 	up       map[string]*upState // Erreichbarkeitsprüfung, nur für aktivierte Sites
 }
 
+// UserAgent kennzeichnet alle Aufrufe der Sites; das Programm hängt beim Start die Version an.
+var UserAgent = "Sitewatch"
+
 var errInternal = errors.New("Ziel ist keine öffentliche Adresse")
 
 // shortErr macht aus einem Netzwerkfehler eine kurze Kategorie für die Oberfläche. Die ausführliche Meldung (mit aufgelösten Adressen
@@ -170,12 +173,12 @@ func (p *Prober) CertExpiry(ctx context.Context, raw string) (time.Time, error) 
 
 // Ping ruft die Seite einmal auf (GET, keine Weiterleitung, Antwort wird nicht gelesen) und liefert den Statuscode.
 func (p *Prober) Ping(ctx context.Context, raw string) (int, error) {
-	code, _, err := p.request(ctx, raw, "Sitewatch-Weckruf")
+	code, _, err := p.request(ctx, raw)
 	return code, err
 }
 
 // request ruft die Seite auf und liefert Statuscode und die Zeit bis zu den Antwort-Headern (inklusive DNS und TLS).
-func (p *Prober) request(ctx context.Context, raw, userAgent string) (int, time.Duration, error) {
+func (p *Prober) request(ctx context.Context, raw string) (int, time.Duration, error) {
 	if _, _, err := target(raw); err != nil {
 		return 0, 0, err
 	}
@@ -188,7 +191,7 @@ func (p *Prober) request(ctx context.Context, raw, userAgent string) (int, time.
 	if err != nil {
 		return 0, 0, err
 	}
-	req.Header.Set("User-Agent", userAgent)
+	req.Header.Set("User-Agent", UserAgent)
 	req.Header.Set("Cache-Control", "no-cache")
 	start := time.Now()
 	resp, err := c.Do(req)

@@ -181,8 +181,13 @@ type accessLine struct {
 	UserAgent  string    `json:"user_agent"`
 }
 
+// ownUserAgent erkennt Sitewatch selbst und seine Agenten; "Sitewatch-Uptime" senden ältere Versionen.
+func ownUserAgent(ua string) bool {
+	return strings.HasPrefix(ua, "Sitewatch/") || strings.HasPrefix(ua, "Sitewatch-Agent/") || ua == "Sitewatch-Uptime"
+}
+
 // ReadTraffic zählt die Zugriffe der letzten window im nginx-Access-Log des Website-Stacks (eine JSON-Zeile je Anfrage). Nur Summen.
-// Nicht gezählt: Anfragen vom Server selbst (FPM-Ping, Cron-Aufruf), die Erreichbarkeitsprüfung von Sitewatch und
+// Nicht gezählt: Anfragen vom Server selbst (FPM-Ping, Cron-Aufruf), Aufrufe von Sitewatch und seinen Agenten und
 // User-Agents, die einen Eintrag aus ignoreUA enthalten (eigene Monitore).
 // nil ohne Fehler = kein Access-Log vorhanden.
 // shortcut: liest die Dateien des Zeitfensters jedes Mal ganz (heute + gestern); bei sehr großen Logs die Startposition per Bisektion suchen.
@@ -215,7 +220,7 @@ func ReadTraffic(logs string, now time.Time, window time.Duration, ignoreUA []st
 				continue
 			}
 			parsed++
-			if l.Time.Before(since) || l.Time.After(now.Add(5*time.Minute)) || l.RemoteAddr == "127.0.0.1" || l.RemoteAddr == "::1" || l.UserAgent == "Sitewatch-Uptime" ||
+			if l.Time.Before(since) || l.Time.After(now.Add(5*time.Minute)) || l.RemoteAddr == "127.0.0.1" || l.RemoteAddr == "::1" || ownUserAgent(l.UserAgent) ||
 				slices.ContainsFunc(ignoreUA, func(s string) bool { return strings.Contains(l.UserAgent, s) }) {
 				continue
 			}

@@ -66,6 +66,9 @@ func TestWakeWhenOverdue(t *testing.T) {
 	var hits atomic.Int32
 	p, st, _, now := setup(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits.Add(1)
+		if r.UserAgent() != UserAgent {
+			t.Errorf("User-Agent: %q", r.UserAgent())
+		}
 		http.Redirect(w, r, "https://intern.invalid/", http.StatusFound)
 	}))
 	ctx := context.Background()

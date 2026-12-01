@@ -152,6 +152,7 @@ func serve(args []string) {
 	}
 	cfg.DiskAcks = st
 	settings := status.NewSettings(cfg)
+	probe.UserAgent = "Sitewatch/" + version
 	prober := &probe.Prober{Agents: ags, Store: st, Settings: settings, Now: time.Now, Uptime: st, Favicons: st}
 	go prober.Run(context.Background(), 5*time.Minute)
 	go prober.RunUptime(context.Background())

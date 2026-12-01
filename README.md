@@ -12,7 +12,8 @@ Was das Dashboard zeigt (je Site und für den Server):
 - letzte Fehler aus den Monolog-Logs (bekannte CSP-Meldungen aus Besucher-Browsern werden nur gezählt, Regeln in `internal/collect/csp.go`), offene Contao-Migrationen, letzter Contao-Cron-Lauf
 - mit dem Website-Stack (Feld `SITE_DIR`): Fehler aus `logs/nginx/error.log`, `logs/php/error.log` und `logs/php/fpm-error.log`
   (nur `error` und höher bzw. PHP Fatal/Parse error; die Sperrregel „access forbidden by rule“ zählt nicht) sowie die Zugriffe der
-  letzten 24 Stunden aus `logs/nginx/access.log` als Summen (Anfragen, 4xx, 5xx; ohne Anfragen vom Server selbst). Adressen und Pfade
+  letzten 24 Stunden aus `logs/nginx/access.log` als Summen (Anfragen, 4xx, 5xx; ohne Anfragen vom Server selbst, von Sitewatch und seinen Agenten; beim Update zuerst die Agenten aktualisieren, ältere zählen Aufrufe von
+  `Sitewatch/<Version>` mit). Adressen und Pfade
   der Besucher verlassen den Server nicht. Eigene Monitore (z. B. Uptime Kuma) schließt man auf der Agentenseite über ihren User-Agent
   aus (`ignore_user_agents`; ältere Agenten übergehen die Liste ohne Fehler und zählen weiter mit). Sitewatch warnt, wenn die 5xx-Antworten Anzahl *und* Anteil aus den Einstellungen erreichen
   (Standard: 20 und 1 %).
@@ -233,7 +234,8 @@ es in der Datenbank und liefert es unter `/sites/<id>/icon` hinter dem Login aus
 
 Für jede Site mit https-Adresse in der Agent-Konfiguration (Server-Agent und Contao-Bundle) ruft Sitewatch die Seite standardmäßig alle
 **3 Minuten** auf (wählbar: 1, 3, 5, 15 Minuten; abschaltbar je Site auf der Detailseite unter „Erreichbarkeit“). Gemessen wird die Zeit bis zu den
-Antwort-Headern. Der Aufruf ist ein einfaches GET (Kennung `Sitewatch-Uptime`) ohne Daten; Weiterleitungen werden nicht verfolgt, Ziele in
+Antwort-Headern. Der Aufruf ist ein einfaches GET (Kennung `Sitewatch/<Version>`, wie auch Weckruf und Favicon-Abruf; der Agent meldet sich bei Sitewatch als
+`Sitewatch-Agent/<Version>`) ohne Daten; Weiterleitungen werden nicht verfolgt, Ziele in
 privaten Netzen und http-Adressen werden abgelehnt (wie beim Weckruf). Ohne Adresse passiert nichts.
 
 - **Erreichbar:** 2xx, 3xx, 401 und 403. **Nicht erreichbar:** übrige 4xx/5xx, Zeitüberschreitung, Verbindungsfehler.

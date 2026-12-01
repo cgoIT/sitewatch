@@ -67,7 +67,7 @@ func fetch(ctx context.Context, c *http.Client, raw string, limit int, trunc boo
 	if err != nil {
 		return nil, nil, err
 	}
-	req.Header.Set("User-Agent", "Sitewatch-Favicon")
+	req.Header.Set("User-Agent", UserAgent)
 	resp, err := c.Do(req)
 	if err != nil {
 		return nil, nil, err

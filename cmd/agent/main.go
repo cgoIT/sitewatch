@@ -26,6 +26,9 @@ import (
 // version wird beim Build per -ldflags "-X main.version=..." gesetzt (scripts/build.sh).
 var version = "dev"
 
+// userAgent kennzeichnet alle Anfragen an Sitewatch.
+func userAgent() string { return "Sitewatch-Agent/" + version }
+
 // job ist eine Site mit allem, was zum Sammeln und Senden nötig ist.
 type job struct {
 	cfg          collect.Config
@@ -212,6 +215,7 @@ func push(ctx context.Context, c *http.Client, base, token string, body []byte) 
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("User-Agent", userAgent())
 	resp, err := c.Do(req)
 	if err != nil {
 		return err

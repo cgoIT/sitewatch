@@ -161,6 +161,7 @@ func fetchEnvelope(ctx context.Context, c *http.Client, bs agentcfg.Bootstrap) (
 		return env, err
 	}
 	req.Header.Set("Authorization", "Bearer "+bs.Token)
+	req.Header.Set("User-Agent", userAgent())
 	resp, err := c.Do(req)
 	if err != nil {
 		return env, err

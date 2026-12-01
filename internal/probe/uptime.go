@@ -214,7 +214,7 @@ func (p *Prober) uptimeOnce(ctx context.Context) {
 }
 
 func (p *Prober) measure(ctx context.Context, id, raw string) {
-	code, took, err := p.request(ctx, raw, "Sitewatch-Uptime")
+	code, took, err := p.request(ctx, raw)
 	if err != nil {
 		log.Printf("uptime: %q: %v", id, err)
 	}

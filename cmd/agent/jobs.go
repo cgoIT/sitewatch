@@ -111,6 +111,7 @@ func (r *jobRunner) poll(ctx context.Context) ([]sign.Envelope, error) {
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+r.bs.Token)
+	req.Header.Set("User-Agent", userAgent())
 	resp, err := r.client.Do(req)
 	if err != nil {
 		return nil, err
@@ -157,6 +158,7 @@ func (r *jobRunner) post(ctx context.Context, id string, ev event) (cancel bool,
 		return false, err
 	}
 	req.Header.Set("Authorization", "Bearer "+r.bs.Token)
+	req.Header.Set("User-Agent", userAgent())
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := r.client.Do(req)
 	if err != nil {

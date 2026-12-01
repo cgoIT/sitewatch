@@ -378,7 +378,8 @@ Stack trace:
 		t.Errorf("ohne Access-Log: %+v %v", tr, err)
 	}
 	write("nginx/access.log", line(now.Add(-time.Hour), 200, "192.0.2.1", "Mozilla/5.0 \"x\"")+line(now.Add(-2*time.Hour), 404, "192.0.2.1", "bot")+
-		line(now.Add(-3*time.Hour), 502, "192.0.2.1", "bot")+line(now.Add(-time.Hour), 200, "127.0.0.1", "curl/8.22.0")+line(now.Add(-time.Hour), 200, "192.0.2.9", "Sitewatch-Uptime")+"kaputt\n")
+		line(now.Add(-3*time.Hour), 502, "192.0.2.1", "bot")+line(now.Add(-time.Hour), 200, "127.0.0.1", "curl/8.22.0")+line(now.Add(-time.Hour), 200, "192.0.2.9", "Sitewatch-Uptime")+
+		line(now.Add(-time.Hour), 200, "192.0.2.9", "Sitewatch/1.2.3")+line(now.Add(-time.Hour), 200, "192.0.2.9", "Sitewatch-Agent/1.2.3")+"kaputt\n")
 	write("nginx/backup/access.log.1", line(now.Add(-20*time.Hour), 200, "192.0.2.1", "x")+line(now.Add(-30*time.Hour), 200, "192.0.2.1", "x"))
 	tr, err := ReadTraffic(logs, now, 24*time.Hour, nil)
 	if err != nil || tr == nil || *tr != (report.Traffic{Requests: 4, Status4xx: 1, Status5xx: 1}) {

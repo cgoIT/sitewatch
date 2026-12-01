@@ -24,7 +24,7 @@ func TestLoadRemote(t *testing.T) {
 	var issued = now
 	up := true
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !up || r.Header.Get("Authorization") != "Bearer tok" {
+		if !up || r.Header.Get("Authorization") != "Bearer tok" || r.UserAgent() != "Sitewatch-Agent/dev" {
 			http.Error(w, "nein", 503)
 			return
 		}
