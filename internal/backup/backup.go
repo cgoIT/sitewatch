@@ -79,6 +79,15 @@ func Import(data []byte, as *agents.Store, set Settings, up store.Uptime) error 
 			return fmt.Errorf("Erreichbarkeitsprüfung %q: ungültige Einstellung", id)
 		}
 	}
+	// Vor dem ersten Schreiben: as.Import würde erst nach den Schwellwerten ablehnen.
+	if err := agents.Check(f.Agents); err != nil {
+		return err
+	}
+	if have, err := as.List(); err != nil {
+		return err
+	} else if len(have) > 0 {
+		return errors.New("es gibt schon Agenten; eine Sicherung wird nur in eine leere Installation übernommen")
+	}
 	if len(f.Thresholds) > 0 {
 		if set == nil {
 			return errors.New("kein Speicher für die Schwellwerte")

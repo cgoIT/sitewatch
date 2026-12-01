@@ -78,15 +78,43 @@ func TestImportRejects(t *testing.T) {
 		"Bundle fremde Site": strings.Replace(good, `"sites":[{"id":"kunde-b"`, `"sites":[{"id":"andere"`, 1),
 		"Typ":                strings.Replace(good, `"contao-bundle"`, `"xyz"`, 1),
 	} {
+		// Mit gültigem Schwellwert: Auch er darf bei abgelehnter Datei nicht gespeichert werden.
+		bad = strings.Replace(bad, `"thresholds":{}`, `"thresholds":{"tls_warn_days":30}`, 1)
 		if err := Import([]byte(bad), as, st, st); err == nil {
 			t.Errorf("%s: kein Fehler", name)
 		}
+	}
+	if raw, ok, err := st.Setting(ThresholdsKey); err != nil || ok {
+		t.Errorf("fehlerhafte Importe haben Schwellwerte hinterlassen: %q %v", raw, err)
 	}
 	if l, _ := as.List(); len(l) != 0 {
 		t.Errorf("fehlerhafte Importe haben %d Agenten hinterlassen", len(l))
 	}
 	if err := Import([]byte(good), as, st, st); err != nil {
 		t.Errorf("gültige Datei: %v", err)
+	}
+}
+
+func TestImportIntoNonEmptyChangesNothing(t *testing.T) {
+	as, st := fresh(t)
+	if _, err := as.Create("server1", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetSetting(ThresholdsKey, `{"tls_warn_days":20}`); err != nil {
+		t.Fatal(err)
+	}
+	data := `{"version":1,"agents":[],"thresholds":{"tls_warn_days":30},"uptime":{"kunde-b":{"enabled":false,"interval_s":900}}}`
+	if err := Import([]byte(data), as, st, st); err == nil {
+		t.Error("Import in eine nicht leere Installation ohne Fehler")
+	}
+	if raw, _, err := st.Setting(ThresholdsKey); err != nil || raw != `{"tls_warn_days":20}` {
+		t.Errorf("Schwellwerte geändert: %q %v", raw, err)
+	}
+	if u, err := st.UptimeSettings(); err != nil || len(u) != 0 {
+		t.Errorf("Erreichbarkeitsprüfung geändert: %+v %v", u, err)
+	}
+	if l, err := as.List(); err != nil || len(l) != 1 || l[0].ID != "server1" {
+		t.Errorf("Agenten geändert: %+v %v", l, err)
 	}
 }
 

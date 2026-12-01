@@ -134,9 +134,8 @@ func (s *Store) ImportFile(path string) (int, error) {
 	return n, err
 }
 
-// Import übernimmt Agenten aus einer Sicherung in eine noch leere Tabelle. Alle werden vorab geprüft wie beim Anlegen;
-// bei einem Fehler wird nichts geschrieben.
-func (s *Store) Import(in []Agent) error {
+// Check prüft die Agenten einer Sicherung wie beim Anlegen, ohne etwas zu schreiben.
+func Check(in []Agent) error {
 	seenSite := map[string]string{}
 	seen := map[string]bool{}
 	for _, a := range in {
@@ -171,6 +170,15 @@ func (s *Store) Import(in []Agent) error {
 			}
 			seenSite[st.ID] = a.ID
 		}
+	}
+	return nil
+}
+
+// Import übernimmt Agenten aus einer Sicherung in eine noch leere Tabelle. Alle werden vorab geprüft (Check);
+// bei einem Fehler wird nichts geschrieben.
+func (s *Store) Import(in []Agent) error {
+	if err := Check(in); err != nil {
+		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
