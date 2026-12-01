@@ -61,20 +61,35 @@ J
 # seite-f: reine PHP-Seite mit altem PHP (Stub)
 mkdir -p "$DEMO/sites/seite-f"
 
+fail() { echo "Demo abgebrochen: $*" >&2; exit 1; }
+
 # -no-login: nur für die Demo, nie produktiv
 "$DEMO/bin/sitewatch" serve -no-login -addr "127.0.0.1:$PORT" -data "$DEMO/data" > "$DEMO/sitewatch.log" 2>&1 &
-echo $! > "$DEMO/sitewatch.pid"
+PID=$!
+echo $PID > "$DEMO/sitewatch.pid"
+trap 'rc=$?; [ $rc -eq 0 ] || kill $PID 2>/dev/null || true' EXIT # bei Abbruch keinen Server zurücklassen
 for _ in $(seq 1 50); do curl -fs "http://127.0.0.1:$PORT/healthz" >/dev/null 2>&1 && break; sleep 0.1; done
+kill -0 $PID 2>/dev/null || fail "Sitewatch läuft nicht (Port $PORT belegt?), siehe $DEMO/sitewatch.log"
 
-# Ein Token je Demo-Site: als Agent angelegt (Typ Contao-Bundle, eine Site je Agent); das Token steht einmalig auf der Antwortseite.
-for s in eigene-seite-a kunde-b kunde-c seite-f kunde-h; do
-  curl -fs -d "type=contao-bundle&id=$s" "http://127.0.0.1:$PORT/agents" | grep -o "token: &#39;[0-9a-f]\{64\}" | grep -o "[0-9a-f]\{64\}" > "$DEMO/token-$s"
-done
+# Je Demo-Site ein Server-Agent mit genau dieser Site (Beispieldaten); das Token steht einmalig auf der Antwortseite.
+# Bewusst ohne URL: Sitewatch soll die erfundenen Domains nicht auf Erreichbarkeit prüfen.
+register() { # id kind
+  curl -fsS -d "id=$1" "http://127.0.0.1:$PORT/agents" | grep -o '"token": "[0-9a-f]\{64\}"' | grep -o '[0-9a-f]\{64\}' > "$DEMO/token-$1" \
+    || fail "Agent $1 anlegen: kein Token erhalten (Port $PORT belegt? siehe $DEMO/sitewatch.log)"
+  local code
+  code=$(curl -fsS -o /dev/null -w '%{http_code}' -d count=1 -d "s0_id=$1" -d "s0_kind=$2" --data-urlencode "s0_path=$DEMO/sites/$1" \
+    "http://127.0.0.1:$PORT/agents/$1") && [ "$code" = 303 ] || fail "Agent $1: Site speichern (HTTP $code)"
+}
+for s in eigene-seite-a kunde-b kunde-c kunde-h; do register "$s" contao; done
+register seite-f php
 
 run() { # id name kind url [weitere agent-flags]
-  local id=$1 name=$2 kind=$3 url=$4; shift 4
-  "$DEMO/bin/agent" -once -site-id "$id" -name "$name" -kind "$kind" -url "$url" -path "$DEMO/sites/$id" \
-    -sitewatch "http://127.0.0.1:$PORT" -token "$(cat "$DEMO/token-$id")" -composer "$ROOT/testdata/bin/composer" "$@"
+  local id=$1 name=$2 kind=$3 url=$4 out; shift 4
+  out=$("$DEMO/bin/agent" -once -site-id "$id" -name "$name" -kind "$kind" -url "$url" -path "$DEMO/sites/$id" \
+    -sitewatch "http://127.0.0.1:$PORT" -token "$(cat "$DEMO/token-$id")" -composer "$ROOT/testdata/bin/composer" "$@" 2>&1) || fail "Agent $id: $out"
+  echo "$out"
+  # Der Agent endet auch bei abgelehntem Report mit Status 0, deshalb zählt die Erfolgsmeldung.
+  [[ $out == *"Report gesendet ($id,"* ]] || fail "Report für $id nicht angenommen"
 }
 run eigene-seite-a "Eigene Seite A" contao https://seite-a.example
 run kunde-b        "Kunde B"        contao https://kunde-b.example
