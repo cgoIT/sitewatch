@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.15.1](https://github.com/cgoIT/sitewatch/compare/v1.15.0...v1.15.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* abgelehnte Sicherung ändert nichts mehr ([c14ecdf](https://github.com/cgoIT/sitewatch/commit/c14ecdf8f732440ab453c8ad60a1d7319e8cb210))
+* Demo legt Server-Agenten an und bricht bei Fehlern sichtbar ab ([2ae84d5](https://github.com/cgoIT/sitewatch/commit/2ae84d58f141c7a68dbb1c80dd0738552a58e167))
+
 ## [1.15.0](https://github.com/cgoIT/sitewatch/compare/v1.14.1...v1.15.0) (2026-12-01)
 
 
