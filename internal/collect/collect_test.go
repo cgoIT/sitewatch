@@ -320,6 +320,7 @@ func TestStackLogsAndTraffic(t *testing.T) {
 		}
 	}
 	write("nginx/error.log", `2026/11/10 05:45:44 [error] 38#38: *37167 access forbidden by rule, client: 192.0.2.1, server: _, request: "GET /.git/config HTTP/1.1", host: "example.org"
+2026/11/10 05:45:45 [error] 38#38: *37168 directory index of "/var/www/html/wp-includes/sitemaps/" is forbidden, client: 192.0.2.1, server: _, request: "GET /wp-includes/sitemaps/ HTTP/1.1", host: "example.org"
 2026/11/10 06:00:00 [error] 38#38: *1 upstream timed out (110: Operation timed out) while reading response header from upstream, client: 192.0.2.1, server: _, request: "GET / HTTP/1.1"
 2026/11/10 06:00:01 [error] 39#39: *2 upstream timed out (110: Operation timed out) while reading response header from upstream, client: 192.0.2.2, server: _, request: "GET /a HTTP/1.1"
 2026/11/10 03:16:47 [warn] 33#33: *9272 a client request body is buffered to a temporary file /tmp/client_temp/0000000001, client: 192.0.2.3
