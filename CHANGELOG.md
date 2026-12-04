@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.15.2](https://github.com/cgoIT/sitewatch/compare/v1.15.1...v1.15.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* nginx-Meldung "directory index is forbidden" zählt nicht mehr als Fehler ([f9ea93f](https://github.com/cgoIT/sitewatch/commit/f9ea93f127d04c06105f087dfe814dde77d14bda))
+* nginx-Meldung "directory index is forbidden" zählt nicht mehr als Fehler ([96c8e67](https://github.com/cgoIT/sitewatch/commit/96c8e6769af5b1cccfa01122d985cdbd6a2d2e42))
+
 ## [1.15.1](https://github.com/cgoIT/sitewatch/compare/v1.15.0...v1.15.1) (2026-12-01)
 
 
