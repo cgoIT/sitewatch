@@ -50,12 +50,18 @@ var (
 func parseNginxError(line string) (time.Time, string, string, bool) {
 	m := nginxErrRe.FindStringSubmatch(line)
 	// "access forbidden by rule" ist die Sperrregel für Scanner (.git, .env) und kein Fehler der Site; die Treffer zählen als 403 in den Zugriffen.
-	if m == nil || strings.HasPrefix(m[3], "access forbidden by rule") {
+	// "directory index of … is forbidden": Scanner rufen Verzeichnisse ohne Index auf, nginx antwortet wie gewollt mit 403.
+	if m == nil || strings.HasPrefix(m[3], "access forbidden by rule") || isDirIndexForbidden(m[3]) {
 		return time.Time{}, "", "", false
 	}
 	ts, err := time.ParseInLocation("2006/01/02 15:04:05", m[1], time.Local)
 	msg, _, _ := strings.Cut(m[3], ", client: ") // Adresse und Anfrage weglassen: gleiche Meldungen gruppieren, keine Besucheradressen melden
 	return ts, "nginx " + m[2], msg, err == nil
+}
+
+func isDirIndexForbidden(msg string) bool {
+	rest, ok := strings.CutPrefix(msg, `directory index of "`)
+	return ok && strings.Contains(rest, `" is forbidden`)
 }
 
 func parseFPMError(line string) (time.Time, string, string, bool) {
