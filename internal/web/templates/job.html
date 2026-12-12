@@ -1,36 +1,48 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sitewatch – Auftrag</title>{{template "css"}}
-{{if .Live}}<noscript><meta http-equiv="refresh" content="3"></noscript>{{end}}</head>
-<body>{{template "top" "jobs"}}
+<style>
+/* Die Seite füllt den Bildschirm, nur die Ausgabe scrollt. Reicht die Höhe nicht (Handy quer), behält sie 300px und die Seite scrollt. */
+body.job{display:flex;flex-direction:column;height:100dvh}
+body.job>main{flex:1 0 auto;width:100%;height:0;min-height:max-content;gap:16px;padding-top:16px;padding-bottom:16px}
+body.job section.out{flex:1;min-height:300px;display:flex;flex-direction:column}
+body.job section.out .pad{flex:1;min-height:0;display:flex;flex-direction:column}
+#out{flex:1 1 0;min-height:0;overflow:auto}
+dl.meta{margin:0;display:flex;flex-wrap:wrap;gap:12px 32px}dl.meta dt{color:var(--muted);font-size:12px}dl.meta dd{margin:0}
+@media (max-width:640px){dl.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}dl.meta dd{font-size:12px;overflow-wrap:anywhere}}
+</style>
+{{if .Live}}<noscript><meta http-equiv="refresh" content="3"><style>body.job{height:auto}#out{flex:none}</style></noscript>{{end}}</head>
+<body class="job">{{template "top" "jobs"}}
 <main>
 <div><a href="/jobs" style="font-size:13px;text-decoration:none">← Aufträge</a>
 <h1 style="margin:8px 0 0;font-size:26px;font-weight:600">{{.Label}} · {{.Job.Site}}</h1>
 <div style="margin-top:8px"><span id="st" class="badge {{.Class}}">{{.Status}}</span></div></div>
-<section class="card"><h2>Ablauf</h2><div class="pad"><dl class="kv">
-  <dt>Freigegeben von</dt><dd>{{.Job.ApprovedBy}}</dd>
-  <dt>Freigegeben</dt><dd class="mono">{{.Created}}</dd>
-  <dt>Gültig bis</dt><dd class="mono">{{.Expires}}</dd>
-  <dt>Gestartet</dt><dd class="mono">{{.Started}}</dd>
-  <dt>Beendet</dt><dd class="mono">{{.Finished}}</dd>
-  <dt>Exit-Code</dt><dd class="mono">{{with .Job.ExitCode}}{{.}}{{else}}–{{end}}</dd>
-  {{if .Job.Message}}<dt>Meldung des Agenten</dt><dd>{{.Job.Message}}</dd>{{end}}
+<section class="card"><h2>Ablauf</h2><div class="pad"><dl class="meta">
+  <div><dt>Freigegeben von</dt><dd>{{.Job.ApprovedBy}}</dd></div>
+  <div><dt>Freigegeben</dt><dd class="mono">{{.Created}}</dd></div>
+  <div><dt>Gültig bis</dt><dd class="mono">{{.Expires}}</dd></div>
+  <div><dt>Gestartet</dt><dd class="mono">{{.Started}}</dd></div>
+  <div><dt>Beendet</dt><dd class="mono">{{.Finished}}</dd></div>
+  <div><dt>Exit-Code</dt><dd class="mono">{{with .Job.ExitCode}}{{.}}{{else}}–{{end}}</dd></div>
+  {{if .Job.Message}}<div><dt>Meldung des Agenten</dt><dd>{{.Job.Message}}</dd></div>{{end}}
 </dl>
 {{if .Live}}<form method="post" action="/jobs/{{.Job.ID}}/cancel" style="margin-top:16px"><button class="btn danger" type="submit">Abbrechen</button></form>{{end}}
 </div></section>
-<section class="card"><h2>Ausgabe</h2><div class="pad">
-<pre class="code" id="out"{{if .Live}} data-stream="/jobs/{{.Job.ID}}/stream?after={{.Last}}"{{end}} style="white-space:pre-wrap;word-break:break-word;min-height:3em">{{.Output}}</pre>
+<section class="card out"><h2>Ausgabe</h2><div class="pad">
+<pre class="code" id="out"{{if .Live}} data-stream="/jobs/{{.Job.ID}}/stream?after={{.Last}}"{{end}} style="white-space:pre-wrap;word-break:break-word">{{.Output}}</pre>
 {{if .Job.Truncated}}<p class="muted" style="margin:8px 0 0">Die Ausgabe war länger als erlaubt und ist hier gekürzt.</p>{{end}}
 </div></section>
 </main>
-{{if .Live}}<script nonce="{{.Nonce}}">
+{{template "foot"}}
+<script nonce="{{.Nonce}}">
 (function () {
   var out = document.getElementById('out'), st = document.getElementById('st');
+  out.scrollTop = out.scrollHeight; // Ende zeigen, auch nach dem Neuladen am Ende des Auftrags
   if (!window.EventSource || !out.dataset.stream) return;
   var es = new EventSource(out.dataset.stream);
   es.addEventListener('out', function (e) {
-    var atEnd = window.innerHeight + window.scrollY >= document.body.scrollHeight - 40;
+    var atEnd = out.clientHeight + out.scrollTop >= out.scrollHeight - 40;
     out.textContent += JSON.parse(e.data);
-    if (atEnd) window.scrollTo(0, document.body.scrollHeight);
+    if (atEnd) out.scrollTop = out.scrollHeight;
   });
   es.addEventListener('status', function (e) {
     var s = JSON.parse(e.data);
@@ -39,5 +51,4 @@
   });
   es.addEventListener('end', function () { es.close(); location.reload(); });
 })();
-</script>{{end}}
-{{template "foot"}}</body></html>
+</script></body></html>
