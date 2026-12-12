@@ -191,6 +191,15 @@ func (s *Server) ingest(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
 		return
 	}
+	prev, found, err := s.Store.Get(rep.Site.ID)
+	if err != nil {
+		log.Printf("report: voriger Stand von site=%q: %v", rep.Site.ID, err)
+	}
+	if found {
+		status.Track(&rep, &prev.Report)
+	} else {
+		status.Track(&rep, nil)
+	}
 	e := store.Entry{Report: rep, ReceivedAt: now.UTC()}
 	if err := s.Store.Save(e, int(status.Evaluate(&rep, now, now, s.cfg()).Level)); err != nil {
 		log.Printf("Speichern fehlgeschlagen: %v", err)
@@ -527,8 +536,9 @@ func (s *Server) detail(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.render(w, "detail.html", map[string]any{
-		"Offer":    offer,
-		"HostView": hostViewOf(rep.Host, s.Now()), "DiskAcks": s.diskAckViews(rep),
+		"Offer":      offer,
+		"Containers": containerRows(rep, s.cfg()),
+		"HostView":   hostViewOf(rep.Host, s.Now()), "DiskAcks": s.diskAckViews(rep),
 		"R": rep, "Status": rw, "Packages": open, "Ignored": ignored, "History": hist, "Trend": tr, "OpenUpdates": len(open),
 		"Seen": status.Ago(s.Now().Sub(cur.ReceivedAt)),
 		"Day":  day, "DayLabel": dayLabel(day), "Days": dayOptions(days, day),

@@ -44,6 +44,33 @@ im Dashboard unter „Agenten“ die „Webshell-URL“ der Site ein (nur `https
 „Shell öffnen“, der Link öffnet einen neuen Tab. Sitewatch ruft die Adresse nie auf und liefert sie nicht an den Agenten.
 Anmeldung und zweiter Faktor sind Sache des Dienstes dahinter.
 
+## Docker-Container
+
+Der Agent liest den Zustand der Container allein aus Docker (`docker ps` und `docker inspect`, rein lesend). Die Site braucht weder
+einen Endpunkt noch ein Skript, das funktioniert mit jedem Compose-Projekt.
+
+- **Sites mit `SITE_DIR`:** alle Container (auch gestoppte), deren Label `com.docker.compose.project.working_dir` gleich `SITE_DIR` ist.
+- **`host`-Einträge:** alle Container des Servers, also auch Backup, Forgejo oder Mailserver. Container, die zum `SITE_DIR` einer
+  Site desselben Agenten gehören, zeigt der Host nur an (mit Link); bewertet werden sie bei der Site, damit nichts doppelt meldet.
+- **Je Container:** Name, Compose-Projekt und -Service, Zustand, Health, Restart-Policy, Neustarts, Exit-Code, seit wann; bei
+  `unhealthy` zusätzlich die letzte Zeile der letzten Healthcheck-Ausgabe (höchstens 200 Zeichen). Labels, Umgebungsvariablen und
+  die übrige `inspect`-Ausgabe liest der Agent nicht. **Ein Healthcheck darf deshalb keine Passwörter ausgeben.**
+  Reste von `docker compose run` zählen nicht.
+- **Kritisch:** `unhealthy`, `restarting`, `dead`, mit Fehler beendet, mit Exit 0 beendet trotz Restart-Policy `always` oder
+  `unless-stopped`, wiederholt gestiegene Neustarts, sowie keine Container mehr, obwohl zuvor welche gemeldet wurden.
+  Nicht kritisch: `starting`, einmalige Container mit Exit 0, `paused`, `created`.
+- **Kein Alarm beim Deploy:** Ein Befund zählt erst, wenn er über mehrere Meldungen mindestens 3 Minuten besteht (Einstellungen →
+  „Docker-Container“). Beim Intervall von 5 Minuten ist das die zweite Meldung.
+- **Docker nicht erreichbar:** Es wird nichts bewertet; die Site meldet ein Problem („Nicht ermittelt“, Warnung). Beim
+  `host`-Eintrag gilt das nur, wenn `docker` installiert ist.
+
+`docker` muss im `PATH` des Agenten liegen und der Agent auf den Docker-Socket zugreifen dürfen (die mitgelieferten systemd-Units
+laufen als Root). Einzutragen ist nichts.
+
+Grenzen: Verschwindet nur ein einzelner Container, während andere weiterlaufen, fällt das nicht auf. Zieht eine Site von Docker
+weg, entfernt man `SITE_DIR`, sonst bleibt „Keine Container mehr gefunden“ stehen. Ein alter, mit Fehler beendeter Container hält
+den Eintrag kritisch, bis man ihn entfernt (`docker rm`).
+
 ## SMART und RAID
 
 Gilt für `host`-Einträge und Sites mit „Host-Infos“. Der Agent fragt die Platten über `smartctl` ab und liest Linux-Software-RAIDs
@@ -87,6 +114,7 @@ Abweichungen vom Standard.
 |---|---|
 | Keine Meldung seit (Server-Agent): kritisch | 15 Minuten |
 | Keine Meldung seit (Contao-Bundle): kritisch | 180 Minuten |
+| Befund an einem Docker-Container: kritisch, wenn er so lange besteht | 3 Minuten |
 | Weckruf an die Seite (Contao-Bundle), wenn der Report älter ist als | 90 Minuten |
 | Fehler in 24 Stunden: Warnung ab | 10 |
 | Antworten mit 5xx in 24 Stunden: Warnung ab (Anzahl **und** Anteil) | 20 und 1 % |

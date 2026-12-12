@@ -23,6 +23,11 @@ type Report struct {
 	// nil = der Agent kennt die Ausnahmeregeln nicht (ältere Version).
 	ErrorsKnown *int      `json:"errors_known,omitempty"`
 	CollectedAt time.Time `json:"collected_at"`
+	// Containers: Docker-Container der Site bzw. beim Host alle; nil = nicht erfasst, leer = keine gefunden.
+	Containers *[]Container `json:"containers,omitempty"`
+	// Beide setzt Sitewatch beim Empfang (status.Track), nie der Agent.
+	HadContainers bool       `json:"had_containers,omitempty"`
+	GoneSince     *time.Time `json:"containers_gone_since,omitempty"`
 }
 
 // AgentContaoBundle ist der Agent-Typ des Contao-Bundles (cgoit/contao-sitewatch-bundle) für Hosting ohne eigene Programme.
@@ -285,6 +290,9 @@ func (r *Report) Validate(now time.Time) error {
 		if len(a.Name) > 128 || len(a.Level) > 128 || a.Total < 0 || a.Active < 0 || a.Failed < 0 || a.Total > 1<<20 || a.Active > 1<<20 || a.Failed > 1<<20 {
 			return errors.New("ungültige RAID-Angabe")
 		}
+	}
+	if err := r.validateContainers(); err != nil {
+		return err
 	}
 	if err := r.Host.validateDetails(); err != nil {
 		return err

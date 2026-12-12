@@ -145,6 +145,12 @@ func main() {
 // jobsFrom macht aus der Konfiguration die Aufträge je Site.
 func jobsFrom(c agentcfg.Config) []job {
 	var jobs []job
+	siteDirs := map[string]string{}
+	for _, s := range c.Sites {
+		if dir := s.Env["SITE_DIR"]; s.Kind != "host" && dir != "" {
+			siteDirs[filepath.Clean(dir)] = s.ID
+		}
+	}
 	for _, s := range c.Sites {
 		// Der Host-Eintrag hat keine Container (kein SITE_DIR): dort wird auf dem Host gesucht.
 		ng, db := absIfPath(c.Nginx), absIfPath(c.MariaDB)
@@ -159,6 +165,9 @@ func jobsFrom(c agentcfg.Config) []job {
 			Host: s.Host, BackupDir: s.BackupDir, BackupGlob: s.BackupGlob, Env: s.EnvList(), IgnoreUpdates: s.IgnoreUpdates,
 			IgnoreUserAgents: c.IgnoreUserAgents,
 		}}
+		if s.Kind == "host" {
+			j.cfg.SiteDirs = siteDirs
+		}
 		if c.Spool != "" {
 			j.spool = filepath.Join(c.Spool, s.ID)
 		}

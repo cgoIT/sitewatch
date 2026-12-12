@@ -27,6 +27,7 @@ func intField(key, group, label, unit string, p func(*Config) *int) Field {
 
 const (
 	gReports = "Meldungen"
+	gDocker  = "Docker-Container"
 	gVersion = "Versionen und Zertifikate"
 	gBackup  = "Backups"
 	gDisk    = "Speicherplatz"
@@ -42,6 +43,7 @@ var Fields = []Field{
 	durField("stale_after_minutes", gReports, "Keine Meldung seit (Server-Agent): kritisch", "Minuten", time.Minute, func(c *Config) *time.Duration { return &c.StaleAfter }),
 	durField("bundle_stale_after_minutes", gReports, "Keine Meldung seit (Contao-Bundle): kritisch", "Minuten", time.Minute, func(c *Config) *time.Duration { return &c.BundleStaleAfter }),
 	durField("bundle_ping_after_minutes", gReports, "Weckruf an die Seite (Contao-Bundle), wenn der Report älter ist als", "Minuten", time.Minute, func(c *Config) *time.Duration { return &c.BundlePingAfter }),
+	durField("container_crit_minutes", gDocker, "Befund an einem Container: kritisch, wenn er über mehrere Meldungen so lange besteht", "Minuten", time.Minute, func(c *Config) *time.Duration { return &c.ContainerAfter }),
 	intField("error_warn", gReports, "Fehler in 24 Stunden: Warnung ab", "Fehler", func(c *Config) *int { return &c.ErrorWarn }),
 	intField("http_5xx_warn", gReports, "Antworten mit 5xx in 24 Stunden: Warnung ab", "Antworten", func(c *Config) *int { return &c.HTTP5xxWarn }),
 	intField("http_5xx_pct", gReports, "… und nur, wenn ihr Anteil an den Zugriffen mindestens beträgt", "%", func(c *Config) *int { return &c.HTTP5xxPct }),

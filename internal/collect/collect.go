@@ -41,10 +41,12 @@ type Config struct {
 	Smartctl         string   // optional: Pfad zu smartctl, leer = auf dem Host suchen
 	NoNginx          bool     // Site hat keinen nginx bzw. keine DB: nicht suchen, kein Problem melden
 	NoMariaDB        bool
-	NoSMART          bool     // keine SMART-Abfrage (VM ohne echte Platten)
-	NoHostInfo       bool     // keine OS-, Netzwerk-, apt- und systemd-Abfrage (Tests)
-	Host             bool     // freien Speicher erfassen und nginx/MariaDB auf dem Server suchen (konfigurierte Wrapper in Nginx/MariaDB gelten auch ohne)
-	Env              []string // zusätzliche Umgebung (KEY=wert) für composer/php, z. B. SITE_DIR für die Docker-Wrapper
+	NoSMART          bool              // keine SMART-Abfrage (VM ohne echte Platten)
+	NoHostInfo       bool              // keine OS-, Netzwerk-, apt- und systemd-Abfrage (Tests)
+	Host             bool              // freien Speicher erfassen und nginx/MariaDB auf dem Server suchen (konfigurierte Wrapper in Nginx/MariaDB gelten auch ohne)
+	Env              []string          // zusätzliche Umgebung (KEY=wert) für composer/php, z. B. SITE_DIR für die Docker-Wrapper
+	Docker           string            // optional: docker-Programm (Tests); leer = docker im PATH
+	SiteDirs         map[string]string // nur Host-Eintrag: SITE_DIR (bereinigt) -> Site-ID, damit Container nicht doppelt gemeldet werden
 	Now              func() time.Time
 }
 
@@ -159,6 +161,16 @@ func Collect(ctx context.Context, cfg Config) (report.Report, error) {
 	}
 
 	collectHost(ctx, cfg, &r, problem)
+	var siteDir string
+	for _, e := range cfg.Env {
+		if dir, ok := strings.CutPrefix(e, "SITE_DIR="); ok {
+			siteDir = dir
+		}
+	}
+	// NoHostInfo (Tests) unterbindet auch beim Host die Abfrage, außer es ist ein Programm vorgegeben.
+	if (cfg.Kind == "host" && (!cfg.NoHostInfo || cfg.Docker != "")) || (cfg.Kind != "host" && siteDir != "") {
+		collectContainers(ctx, cfg, &r, siteDir, problem)
+	}
 	return r, nil
 }
 

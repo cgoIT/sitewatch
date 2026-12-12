@@ -38,7 +38,8 @@ type Config struct {
 	BundleStaleAfter time.Duration
 	// BundlePingAfter: ist der Report eines Contao-Bundles so alt, ruft Sitewatch die Seite einmal auf (Weckruf für den Contao-Cron).
 	BundlePingAfter time.Duration
-	ErrorWarn       int // ab so vielen Fehlern im Fenster = Warnung
+	ContainerAfter  time.Duration // Befund an einem Docker-Container: kritisch, wenn er so lange über mehrere Reports besteht
+	ErrorWarn       int           // ab so vielen Fehlern im Fenster = Warnung
 	// Antworten mit 5xx laut Access-Log: Warnung erst, wenn beide Schwellen erreicht sind (Anzahl und Anteil an den Zugriffen).
 	HTTP5xxWarn, HTTP5xxPct int
 	EOLWarn                 time.Duration   // Warnung, wenn das PHP-Support-Ende näher als das ist
@@ -65,7 +66,7 @@ type Config struct {
 
 // DefaultConfig liefert die Standardwerte aller Schwellwerte. Im Betrieb kommen Abweichungen aus der Datenbank (Seite „Einstellungen“).
 func DefaultConfig() Config {
-	return Config{StaleAfter: 15 * time.Minute, BundleStaleAfter: 3 * time.Hour, BundlePingAfter: 90 * time.Minute, ErrorWarn: 10, HTTP5xxWarn: 20, HTTP5xxPct: 1, EOLWarn: 90 * 24 * time.Hour,
+	return Config{StaleAfter: 15 * time.Minute, BundleStaleAfter: 3 * time.Hour, BundlePingAfter: 90 * time.Minute, ContainerAfter: 3 * time.Minute, ErrorWarn: 10, HTTP5xxWarn: 20, HTTP5xxPct: 1, EOLWarn: 90 * 24 * time.Hour,
 		TLSWarn: 14 * 24 * time.Hour, BackupMax: 36 * time.Hour, DiskWarn: 15, DiskCrit: 5, DiskWearWarn: 80, DiskWearCrit: 100, DiskSpareWarn: 50, CronWarn: 2 * time.Hour, CronCrit: 4 * time.Hour, MaintWarn: 2 * time.Hour, RebootWarn: 7 * 24 * time.Hour, MaintCrit: 8 * time.Hour,
 		UptimeFails: 3, LatencyWarn: 2 * time.Second, UptimeWarnPct: 99, Retention: store.DefaultRetention()}
 }
@@ -103,6 +104,22 @@ func Evaluate(r *report.Report, receivedAt, now time.Time, cfg Config) Result {
 	}
 	if age := now.Sub(receivedAt); age > cfg.StaleAfter {
 		raise(Crit, "Keine Meldung seit %s", Duration(age))
+	}
+	lasting := func(since *time.Time) bool { return since != nil && r.CollectedAt.Sub(*since) >= cfg.ContainerAfter }
+	if r.Containers != nil {
+		if len(*r.Containers) == 0 && lasting(r.GoneSince) {
+			raise(Crit, "Keine Container mehr gefunden")
+		}
+		for _, c := range *r.Containers {
+			if c.Site != "" || !lasting(c.BadSince) { // Container einer Site bewertet deren Eintrag
+				continue
+			}
+			p := c.Problem()
+			if p == "" {
+				p = fmt.Sprintf("startet wiederholt neu (%d Neustarts)", c.Restarts)
+			}
+			raise(Crit, "Container %s: %s", c.Name, p)
+		}
 	}
 	if n := len(r.Site.Advisories); n > 0 {
 		raise(Crit, "%d Sicherheitshinweis(e) von composer audit", n)
