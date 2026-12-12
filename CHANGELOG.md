@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.16.0](https://github.com/cgoIT/sitewatch/compare/v1.15.2...v1.16.0) (2026-12-12)
+
+
+### Features
+
+* auf der Auftragsseite scrollt nur noch die Ausgabe ([b3e485b](https://github.com/cgoIT/sitewatch/commit/b3e485b368871a0a377b35e40ca5490f21e6498c))
+* Zustand und Healthcheck der Docker-Container je Site erfassen und bewerten ([d121bee](https://github.com/cgoIT/sitewatch/commit/d121beedee360ad8abf6fa38cfb846fd4d7e07e0))
+
 ## [1.15.2](https://github.com/cgoIT/sitewatch/compare/v1.15.1...v1.15.2) (2026-12-04)
 
 
