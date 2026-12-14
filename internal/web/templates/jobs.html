@@ -5,13 +5,17 @@
 {{if .Error}}<div class="banner">{{.Error}}</div>{{end}}
 <section class="card"><h2>Neuer Auftrag</h2><div class="pad">
 {{if .Sites}}
-<div class="scroll"><table>
-  <thead><tr><th>Site</th><th>Anzeigen (ein Klick)</th><th>Ändern (mit Bestätigung)</th><th>Mit Site-ID bestätigen</th></tr></thead>
-  <tbody>{{range .Sites}}{{$site := .ID}}<tr><td>{{.ID}}<div class="sub">{{.Agent}} · {{.Kind}}</div></td>
-    <td data-label="Anzeigen">{{range .Read}}<form method="post" action="/jobs" style="display:inline"><input type="hidden" name="site" value="{{$site}}"><input type="hidden" name="action" value="{{.Name}}"><button class="btn" type="submit" style="margin:0 6px 6px 0">{{.Label}}</button></form>{{end}}{{$units := .Units}}{{range .PerUnit}}{{$a := .}}{{range $units}}<form method="post" action="/jobs" style="display:inline"><input type="hidden" name="site" value="{{$site}}"><input type="hidden" name="action" value="{{$a.Name}}"><input type="hidden" name="arg" value="{{.}}"><button class="btn" type="submit" style="margin:0 6px 6px 0">{{$a.Label}} {{.}}</button></form>{{end}}{{end}}</td>
-    <td data-label="Ändern">{{range .Change}}<a class="btn" style="text-decoration:none;display:inline-block;margin:0 6px 6px 0" href="/jobs/new?site={{$site}}&amp;action={{.Name}}">{{.Label}}</a>{{end}}</td>
-    <td data-label="Bestätigen">{{range .Critical}}<a class="btn danger" style="text-decoration:none;display:inline-block;margin:0 6px 6px 0" href="/jobs/new?site={{$site}}&amp;action={{.Name}}">{{.Label}}</a>{{end}}{{if not .Any}}<span class="muted">keine angeboten (Agent nicht erreichbar, Auftragskanal aus oder für die Site nichts freigegeben)</span>{{end}}</td></tr>{{end}}</tbody>
-</table></div>
+{{if .Bulk}}<p style="margin:0 0 16px"><a class="btn danger" style="text-decoration:none;display:inline-block" href="/jobs/bulk">Contao-Update für alle Sites …</a></p>{{end}}
+<p class="muted" style="margin:0 0 8px">1. Site wählen</p>
+<div>{{$sel := .Selected}}{{range .Sites}}<a class="btn{{if $sel}}{{if eq $sel.ID .ID}} primary{{end}}{{end}}"{{if $sel}}{{if eq $sel.ID .ID}} aria-current="true"{{end}}{{end}} style="text-decoration:none;display:inline-block;margin:0 6px 6px 0" href="/jobs?site={{.ID}}">{{template "kindicon" .Kind}}{{.ID}}</a>{{end}}</div>
+{{with .Selected}}{{$site := .ID}}
+<p class="muted" style="margin:16px 0 8px">2. Aktion für <strong>{{.ID}}</strong> wählen ({{.Agent}} · {{.Kind}})</p>
+{{if .Any}}
+{{if or .Read (and .PerUnit .Units)}}<div class="grp"><div class="gh">Anzeigen (ein Klick)</div>{{range .Read}}<form method="post" action="/jobs" style="display:inline"><input type="hidden" name="site" value="{{$site}}"><input type="hidden" name="action" value="{{.Name}}"><button class="btn" type="submit" style="margin:0 6px 6px 0">{{.Label}}</button></form>{{end}}{{$units := .Units}}{{range .PerUnit}}{{$a := .}}{{range $units}}<form method="post" action="/jobs" style="display:inline"><input type="hidden" name="site" value="{{$site}}"><input type="hidden" name="action" value="{{$a.Name}}"><input type="hidden" name="arg" value="{{.}}"><button class="btn" type="submit" style="margin:0 6px 6px 0">{{$a.Label}} {{.}}</button></form>{{end}}{{end}}</div>{{end}}
+{{if .Change}}<div class="grp"><div class="gh">Ändern (mit Bestätigung)</div>{{range .Change}}<a class="btn" style="text-decoration:none;display:inline-block;margin:0 6px 6px 0" href="/jobs/new?site={{$site}}&amp;action={{.Name}}">{{.Label}}</a>{{end}}</div>{{end}}
+{{if .Critical}}<div class="grp"><div class="gh">Mit Site-ID bestätigen</div>{{range .Critical}}<a class="btn danger" style="text-decoration:none;display:inline-block;margin:0 6px 6px 0" href="/jobs/new?site={{$site}}&amp;action={{.Name}}">{{.Label}}</a>{{end}}</div>{{end}}
+{{else}}<p class="muted" style="margin:0">Keine Aktion angeboten (Agent nicht erreichbar, Auftragskanal aus oder für die Site nichts freigegeben).</p>{{end}}
+{{end}}
 <p class="muted" style="margin:12px 0 0">Angeboten wird, was der Agent selbst als erlaubt meldet (<code>actions</code> in seiner lokalen <code>bootstrap.json</code>) <em>und</em> was auf der Agentenseite für die Site freigegeben ist. Danach folgt eine Bestätigung.</p>
 {{else}}<p class="muted" style="margin:0">Keine Site eines Agenten vorhanden (Art contao, php oder host). Sites trägst du unter „Agenten“ ein.</p>{{end}}
 </div></section>

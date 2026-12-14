@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sitewatch – Contao-Update für alle Sites</title>{{template "css"}}</head>
+<body>{{template "top" "jobs"}}
+<main>
+<div><a href="/jobs" style="font-size:13px;text-decoration:none">← Aufträge</a>
+<h1 style="margin:8px 0 0;font-size:26px;font-weight:600">Contao-Update für alle Sites</h1></div>
+{{if .Error}}<div class="banner">{{.Error}}</div>{{end}}
+<section class="card"><h2>Bitte bestätigen</h2><div class="pad">
+<p style="margin-top:0">{{.Action.Label}}</p>
+<form method="post" action="/jobs/bulk">
+{{range .Rows}}<div style="margin-bottom:8px"><label class="chk"><input type="checkbox" name="site" value="{{.ID}}"{{if .Checked}} checked{{end}}{{if not .OK}} disabled{{end}}> <span class="mono">{{.ID}}</span> <span class="muted">{{.Agent}}{{if not .OK}} · nicht angeboten (Agent nicht erreichbar oder beschäftigt, oder Aktion nicht freigegeben){{end}}</span></label></div>
+{{else}}<p class="muted">Keine Contao-Site vorhanden.</p>{{end}}
+<p class="muted">Je Server laufen die Updates nacheinander, verschiedene Server arbeiten gleichzeitig. Ein fehlgeschlagenes Update hält die übrigen nicht auf. Der erste Auftrag je Server gilt {{.Minutes}} Minuten, jeder weitere so viel länger, wie die davor höchstens dauern dürfen. Wartende Aufträge lassen sich einzeln abbrechen.</p>
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
+  <label class="f">Zur Bestätigung „{{.Word}}“ eintragen<input name="confirm" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+  <button class="btn primary" type="submit">Freigeben und ausführen</button>
+  <a class="btn" href="/jobs" style="text-decoration:none">Abbrechen</a>
+</div>
+</form>
+</div></section>
+</main>{{template "foot"}}</body></html>

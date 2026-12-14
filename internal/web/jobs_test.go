@@ -265,7 +265,7 @@ func TestJobStream(t *testing.T) {
 
 func TestOnlyAnnouncedActionsAreOffered(t *testing.T) {
 	srv, tok := setupJobs(t)
-	if w := do(srv, "GET", "/jobs", nil, nil); !strings.Contains(w.Body.String(), "action=maintenance-on") || !strings.Contains(w.Body.String(), "action=maintenance-off") {
+	if w := do(srv, "GET", "/jobs?site=cgo", nil, nil); !strings.Contains(w.Body.String(), "action=maintenance-on") || !strings.Contains(w.Body.String(), "action=maintenance-off") {
 		t.Errorf("beide Aktionen sollten angeboten werden: %s", w.Body.String())
 	}
 	if w := do(srv, "GET", "/agents/server1", nil, nil); !strings.Contains(w.Body.String(), "lokal erlaubt: maintenance-on, maintenance-off") {
@@ -273,7 +273,7 @@ func TestOnlyAnnouncedActionsAreOffered(t *testing.T) {
 	}
 	// Der Agent erlaubt nur noch das Einschalten (und nennt eine unbekannte Aktion, die ignoriert wird).
 	agentAnnounces(srv, tok, "maintenance-on,rm-rf")
-	if w := do(srv, "GET", "/jobs", nil, nil); strings.Contains(w.Body.String(), "action=maintenance-off") || strings.Contains(w.Body.String(), "rm-rf") {
+	if w := do(srv, "GET", "/jobs?site=cgo", nil, nil); strings.Contains(w.Body.String(), "action=maintenance-off") || strings.Contains(w.Body.String(), "rm-rf") {
 		t.Error("nicht erlaubte Aktion wird angeboten")
 	}
 	if w := do(srv, "GET", "/jobs/new?site=cgo&action=maintenance-off", nil, nil); w.Code != 409 {
@@ -285,7 +285,7 @@ func TestOnlyAnnouncedActionsAreOffered(t *testing.T) {
 	// Meldet sich der Agent länger nicht, ist er nicht erreichbar: nichts wird mehr angeboten.
 	late := srv.Now().Add(announceFresh + time.Second)
 	srv.Now = func() time.Time { return late }
-	if w := do(srv, "GET", "/jobs", nil, nil); strings.Contains(w.Body.String(), "action=maintenance-on") {
+	if w := do(srv, "GET", "/jobs?site=cgo", nil, nil); strings.Contains(w.Body.String(), "action=maintenance-on") {
 		t.Error("nach Ablauf der Meldung darf nichts angeboten werden")
 	}
 	if w := do(srv, "GET", "/agents/server1", nil, nil); !strings.Contains(w.Body.String(), "nicht gemeldet") {
@@ -304,7 +304,7 @@ func TestTokenBlockMentionsActions(t *testing.T) {
 func TestActionsByLevelAndKind(t *testing.T) {
 	srv, tok := setupJobs(t)
 	agentAnnounces(srv, tok, "site-status,contao-cache-refresh,contao-update,db-list,maintenance-on")
-	body := do(srv, "GET", "/jobs", nil, nil).Body.String()
+	body := do(srv, "GET", "/jobs?site=cgo", nil, nil).Body.String()
 	// Lesende Aktionen sind ein Knopf in einem Formular (POST), nie ein Link: Ein GET darf nichts auslösen.
 	if !strings.Contains(body, `name="action" value="site-status"`) || strings.Contains(body, "action=site-status") {
 		t.Error("lesende Aktion muss ein POST-Knopf sein")
@@ -421,7 +421,7 @@ func TestHostActionsFromDetailPage(t *testing.T) {
 			t.Errorf("Detailseite: %q fehlt", want)
 		}
 	}
-	if b := do(srv, "GET", "/jobs", nil, nil).Body.String(); !strings.Contains(b, `name="arg" value="logrotate.service"`) {
+	if b := do(srv, "GET", "/jobs?site=srv", nil, nil).Body.String(); !strings.Contains(b, `name="arg" value="logrotate.service"`) {
 		t.Error("Auftragsseite bietet das Journal der Unit nicht an")
 	}
 	// Die Unit kommt nie frei aus dem Formular: nur was der Report als fehlgeschlagen nennt.
@@ -476,5 +476,57 @@ func TestAgentPageSavesIgnoredUserAgents(t *testing.T) {
 	form.Set("ignore_ua", strings.Repeat("x", 101))
 	if w := do(srv, "POST", "/agents/server1", form, nil); w.Code == http.StatusSeeOther {
 		t.Error("zu langer Eintrag muss abgelehnt werden")
+	}
+}
+
+func TestJobBulkContaoUpdate(t *testing.T) {
+	srv, tok := setupJobs(t)
+	contao := func(id string) agentcfg.Site {
+		return agentcfg.Site{ID: id, Name: id, Kind: "contao", Path: "/srv/" + id, Actions: allActions("contao")}
+	}
+	cfg := agentcfg.Remote{Sites: []agentcfg.Site{contao("a"), contao("b"), contao("c")}}
+	if err := srv.Agents.Save("server1", cfg, srv.Now()); err != nil {
+		t.Fatal(err)
+	}
+	agentAnnounces(srv, tok, "contao-update")
+	if body := do(srv, "GET", "/jobs", nil, nil).Body.String(); !strings.Contains(body, `href="/jobs/bulk"`) || strings.Contains(body, "action=contao-update") {
+		t.Error("ohne gewählte Site nur der Sammelknopf, keine Einzelaktionen")
+	}
+	if body := do(srv, "GET", "/jobs/bulk", nil, nil).Body.String(); strings.Count(body, " checked>") != 3 {
+		t.Errorf("alle drei Sites vorausgewählt: %s", body)
+	}
+	for name, form := range map[string]url.Values{
+		"ohne Bestätigung": {"site": {"a", "b"}},
+		"ohne Site":        {"confirm": {"update"}},
+	} {
+		if w := do(srv, "POST", "/jobs/bulk", form, nil); w.Code != 422 {
+			t.Errorf("%s: %d", name, w.Code)
+		}
+	}
+	if list, _ := srv.Jobs.ListJobs(10); len(list) != 0 {
+		t.Fatalf("abgelehnte Freigabe legt nichts an: %d", len(list))
+	}
+	w := do(srv, "POST", "/jobs/bulk", url.Values{"site": {"a", "b", "fremd"}, "confirm": {"update"}}, nil)
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("Sammelfreigabe: %d %s", w.Code, w.Body.String())
+	}
+	list, _ := srv.Jobs.ListJobs(10) // neueste zuerst
+	if len(list) != 2 || list[1].Site != "a" || list[0].Site != "b" {
+		t.Fatalf("je gewählter Site ein Auftrag in Reihenfolge: %+v", list)
+	}
+	act, _ := jobs.Find("contao-update")
+	if got := list[0].ExpiresAt.Sub(list[1].ExpiresAt); got != act.Limit() {
+		t.Errorf("der zweite Auftrag muss die Laufzeit des ersten abwarten können: %v", got)
+	}
+	// Ein zweiter Lauf: a und b sind belegt, c wartet hinter beiden.
+	later := srv.Now().Add(time.Second)
+	srv.Now = func() time.Time { return later }
+	w = do(srv, "POST", "/jobs/bulk", url.Values{"site": {"a", "c"}, "confirm": {"update"}}, nil)
+	if loc := w.Header().Get("Location"); !strings.Contains(loc, "Nicht+angelegt") {
+		t.Errorf("belegte Site melden: %q", loc)
+	}
+	list, _ = srv.Jobs.ListJobs(10)
+	if len(list) != 3 || list[0].Site != "c" || list[0].ExpiresAt.Sub(srv.Now()) < jobs.TTL+2*act.Limit()-time.Minute {
+		t.Errorf("c: %+v", list[0])
 	}
 }

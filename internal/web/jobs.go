@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -32,6 +33,8 @@ func (s *Server) jobRoutes(ui *http.ServeMux) {
 	ui.HandleFunc("GET /jobs", s.jobList)
 	ui.HandleFunc("GET /jobs/new", s.jobNew)
 	ui.HandleFunc("POST /jobs", s.jobCreate)
+	ui.HandleFunc("GET /jobs/bulk", s.jobBulk)
+	ui.HandleFunc("POST /jobs/bulk", s.jobBulkCreate)
 	ui.HandleFunc("GET /jobs/{id}", s.jobShow)
 	ui.HandleFunc("POST /jobs/{id}/cancel", s.jobCancel)
 	ui.HandleFunc("GET /jobs/{id}/stream", s.jobStream)
@@ -388,7 +391,15 @@ func (s *Server) jobList(w http.ResponseWriter, r *http.Request) {
 		lb, cl := jobStatus(j, now)
 		rows = append(rows, jobRow{j.ID, j.Site, j.Action, jobLabel(j), j.ApprovedBy, fmtStamp(j.CreatedAt), lb, cl})
 	}
-	s.render(w, "jobs.html", map[string]any{"Rows": rows, "Sites": sites, "Top": "jobs", "Error": r.URL.Query().Get("error")})
+	var selected *siteChoice // Schritt 2: erst mit gewählter Site erscheinen ihre Aktionen
+	bulk := false
+	for i := range sites {
+		if sites[i].ID == r.URL.Query().Get("site") {
+			selected = &sites[i]
+		}
+		bulk = bulk || sites[i].Has(bulkAction)
+	}
+	s.render(w, "jobs.html", map[string]any{"Rows": rows, "Sites": sites, "Selected": selected, "Bulk": bulk, "Top": "jobs", "Error": r.URL.Query().Get("error")})
 }
 
 const errNotAllowedForSite = "Die Aktion ist für diese Site nicht freigegeben (Agentenseite, Abschnitt der Site)."
@@ -467,15 +478,7 @@ func (s *Server) jobCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.Now()
-	id := newJobID()
-	env, err := sign.Job(s.SignKey, sign.JobPayload{ID: id, Agent: c.Agent, Site: site, Action: action, Arg: arg, IssuedAt: now, ExpiresAt: now.Add(jobs.TTL)})
-	if err != nil {
-		log.Printf("jobs: signieren: %v", err)
-		http.Error(w, "interner Fehler", http.StatusInternalServerError)
-		return
-	}
-	raw, _ := json.Marshal(env)
-	err = s.Jobs.CreateJob(store.Job{ID: id, Agent: c.Agent, Site: site, Action: action, ApprovedBy: who, CreatedAt: now, ExpiresAt: now.Add(jobs.TTL), Envelope: raw})
+	id, err := s.createJob(c, action, arg, who, now, now.Add(jobs.TTL))
 	if errors.Is(err, store.ErrJobBusy) && a.Arg != "" { // die Bestätigungsseite kennt keine Angabe
 		http.Error(w, err.Error()+". Erst abwarten oder abbrechen.", http.StatusConflict)
 		return
@@ -489,9 +492,127 @@ func (s *Server) jobCreate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "interner Fehler", http.StatusInternalServerError)
 		return
 	}
-	log.Printf("jobs: %s %s %q auf %q (Agent %q) freigegeben von %q", id, action, arg, site, c.Agent, who)
-	s.hub.notify("agent:" + c.Agent)
 	http.Redirect(w, r, "/jobs/"+id, http.StatusSeeOther)
+}
+
+// createJob signiert den Auftrag, speichert ihn und weckt den Agenten. Die Freigabe (Rechte, Bestätigung) prüft der Aufrufer.
+func (s *Server) createJob(c siteChoice, action, arg, who string, created, expires time.Time) (string, error) {
+	id := newJobID()
+	env, err := sign.Job(s.SignKey, sign.JobPayload{ID: id, Agent: c.Agent, Site: c.ID, Action: action, Arg: arg, IssuedAt: created, ExpiresAt: expires})
+	if err != nil {
+		return "", fmt.Errorf("signieren: %w", err)
+	}
+	raw, _ := json.Marshal(env)
+	if err := s.Jobs.CreateJob(store.Job{ID: id, Agent: c.Agent, Site: c.ID, Action: action, ApprovedBy: who, CreatedAt: created, ExpiresAt: expires, Envelope: raw}); err != nil {
+		return "", err
+	}
+	log.Printf("jobs: %s %s %q auf %q (Agent %q) freigegeben von %q", id, action, arg, c.ID, c.Agent, who)
+	s.hub.notify("agent:" + c.Agent)
+	return id, nil
+}
+
+// bulkAction ist die einzige Aktion, die sich für mehrere Sites auf einmal freigeben lässt; bulkWord tippt man zur Bestätigung ab.
+const (
+	bulkAction = "contao-update"
+	bulkWord   = "update"
+)
+
+// jobBulk: Bestätigungsseite für das Contao-Update mehrerer Sites.
+func (s *Server) jobBulk(w http.ResponseWriter, r *http.Request) {
+	s.jobBulkPage(w, nil, "", http.StatusOK)
+}
+
+// jobBulkPage: checked = angehakte Sites, nil = alle.
+func (s *Server) jobBulkPage(w http.ResponseWriter, checked []string, msg string, code int) {
+	sites, err := s.contaoSites()
+	if err != nil {
+		log.Printf("jobs: %v", err)
+		http.Error(w, "interner Fehler", http.StatusInternalServerError)
+		return
+	}
+	type row struct {
+		ID, Agent   string
+		OK, Checked bool
+	}
+	var rows []row
+	for _, c := range sites {
+		if c.Kind == "contao" {
+			ok := c.Has(bulkAction)
+			rows = append(rows, row{c.ID, c.Agent, ok, ok && (checked == nil || slices.Contains(checked, c.ID))})
+		}
+	}
+	a, _ := jobs.Find(bulkAction)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(code)
+	s.render(w, "job_bulk.html", map[string]any{"Rows": rows, "Action": a, "Word": bulkWord, "Minutes": int(jobs.TTL.Minutes()), "Error": msg, "Top": "jobs"})
+}
+
+// jobBulkCreate legt je gewählter Site einen Auftrag an. Der Agent arbeitet seine Aufträge nacheinander ab, deshalb verlängert
+// sich die Gültigkeit je Agent um das Zeitlimit jedes Auftrags, der davor in der Schlange steht.
+func (s *Server) jobBulkCreate(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<16)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "ungültige Eingabe", http.StatusBadRequest)
+		return
+	}
+	who := s.Who(r)
+	if who == "" {
+		http.Error(w, "nicht angemeldet", http.StatusForbidden)
+		return
+	}
+	picked := append([]string{}, r.PostForm["site"]...) // nie nil: nichts angehakt heißt nichts
+	if len(picked) == 0 {
+		s.jobBulkPage(w, picked, "Keine Site ausgewählt.", http.StatusUnprocessableEntity)
+		return
+	}
+	if strings.TrimSpace(r.PostForm.Get("confirm")) != bulkWord {
+		s.jobBulkPage(w, picked, "Zur Bestätigung „"+bulkWord+"“ eintragen.", http.StatusUnprocessableEntity)
+		return
+	}
+	sites, err := s.contaoSites()
+	list, err2 := s.Jobs.ListJobs(200)
+	if err != nil || err2 != nil {
+		log.Printf("jobs: %v %v", err, err2)
+		http.Error(w, "interner Fehler", http.StatusInternalServerError)
+		return
+	}
+	now := s.Now()
+	wait := map[string]time.Duration{} // je Agent: so lange kann die Schlange vor dem nächsten Auftrag dauern
+	for _, j := range list {
+		if a, ok := jobs.Find(j.Action); ok && j.Active(now) {
+			wait[j.Agent] += a.Limit()
+		}
+	}
+	a, _ := jobs.Find(bulkAction)
+	var skipped []string
+	n := 0
+	for _, c := range sites {
+		if !slices.Contains(picked, c.ID) {
+			continue
+		}
+		if !c.Has(bulkAction) {
+			skipped = append(skipped, c.ID+" (nicht angeboten)")
+			continue
+		}
+		// +n ns: der Agent holt nach Anlagezeit ab, die Reihenfolge muss zur Gültigkeit passen.
+		_, err := s.createJob(c, bulkAction, "", who, now.Add(time.Duration(n)), now.Add(jobs.TTL+wait[c.Agent]))
+		if errors.Is(err, store.ErrJobBusy) {
+			skipped = append(skipped, c.ID+" ("+err.Error()+")")
+			continue
+		}
+		if err != nil {
+			log.Printf("jobs: %v", err)
+			skipped = append(skipped, c.ID+" (interner Fehler)")
+			continue
+		}
+		wait[c.Agent] += a.Limit()
+		n++
+	}
+	msg := ""
+	if len(skipped) > 0 {
+		msg = fmt.Sprintf("%d Aufträge freigegeben. Nicht angelegt: %s", n, strings.Join(skipped, ", "))
+	}
+	http.Redirect(w, r, "/jobs?error="+url.QueryEscape(msg), http.StatusSeeOther)
 }
 
 func (s *Server) loadJob(w http.ResponseWriter, r *http.Request) (store.Job, bool) {

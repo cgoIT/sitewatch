@@ -6,6 +6,11 @@ Ein kompromittiertes Dashboard kann nie mehr auslösen. Auf der Agentenseite wä
 (Standard: keine). Ausgelöst wird im Dashboard unter **Aufträge** mit Freigabe (nur mit Login); Aufträge sind signiert und 10 Minuten
 gültig. Hinter dem Reverse-Proxy muss `/api/v1/agent/jobs` erreichbar sein.
 
+Die Seite **Aufträge** führt in zwei Schritten: erst die Site, dann die Aktion. **Contao-Update für alle Sites** gibt das Update für
+alle angehakten Contao-Sites auf einmal frei (Bestätigung durch Eintippen von `update`). Ein Agent führt seine Aufträge nacheinander
+aus; deshalb gilt hier jeder weitere Auftrag desselben Agenten um das Zeitlimit der davor wartenden länger (25 Minuten je Update).
+Ein fehlgeschlagenes Update hält die übrigen nicht auf.
+
 Alle Aktionsnamen und ihre Freigabestufen stehen in der [README](../README.md#aufträge-optional).
 
 `site-*` und `db-*` gelten für Contao- und PHP-Sites, `contao-*` und `maintenance-*` nur für Contao. Updates und das Journal lassen
