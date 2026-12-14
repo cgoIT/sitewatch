@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.0](https://github.com/cgoIT/sitewatch/compare/v1.16.0...v1.17.0) (2026-12-14)
+
+
+### Features
+
+* Aufträge in zwei Schritten und Contao-Update für alle Sites ([cb2244e](https://github.com/cgoIT/sitewatch/commit/cb2244e1c15971c7fcba26684c5d11ae4db1fe1c))
+
 ## [1.16.0](https://github.com/cgoIT/sitewatch/compare/v1.15.2...v1.16.0) (2026-12-12)
 
 
