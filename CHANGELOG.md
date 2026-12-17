@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.0](https://github.com/cgoIT/sitewatch/compare/v1.17.0...v1.18.0) (2026-12-17)
+
+
+### Features
+
+* Container-Liste einklappbar, mit Zählern im Kopf und Hervorhebung von Befunden ([6251159](https://github.com/cgoIT/sitewatch/commit/6251159e8e7fb47babe848659011ac1d71b12bfa))
+
 ## [1.17.0](https://github.com/cgoIT/sitewatch/compare/v1.16.0...v1.17.0) (2026-12-14)
 
 
