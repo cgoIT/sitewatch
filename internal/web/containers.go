@@ -1,6 +1,8 @@
 package web
 
 import (
+	"fmt"
+
 	"sitewatch/internal/report"
 	"sitewatch/internal/status"
 )
@@ -33,4 +35,38 @@ func containerRows(r report.Report, cfg status.Config) []containerRow {
 		rows = append(rows, row)
 	}
 	return rows
+}
+
+type containerCount struct{ Class, Text string }
+
+// containerSummary zählt für die Kopfzeile: jeder Container genau einmal, Befunde zuerst.
+func containerSummary(rows []containerRow) []containerCount {
+	n := map[string]int{}
+	for _, r := range rows {
+		switch {
+		case r.Class != "":
+			n[r.Class]++
+		case r.State != "running":
+			n[r.State]++
+		case r.Health != "":
+			n[r.Health]++
+		default:
+			n["none"]++
+		}
+	}
+	var res []containerCount
+	add := func(key, class, label string) {
+		if n[key] > 0 {
+			res = append(res, containerCount{class, fmt.Sprintf("%d %s", n[key], label)})
+		}
+	}
+	add("crit", "crit", "kritisch")
+	add("warn", "warn", "Warnung")
+	add("healthy", "ok", "healthy")
+	add("none", "off", "ohne Health-Info")
+	// report.validateContainers lässt nur diese Werte zu.
+	for _, key := range []string{"starting", "created", "running", "paused", "restarting", "removing", "exited", "dead"} {
+		add(key, "off", key)
+	}
+	return res
 }

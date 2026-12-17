@@ -535,10 +535,11 @@ func (s *Server) detail(w http.ResponseWriter, r *http.Request) {
 			log.Printf("detail: Aufträge: %v", err)
 		}
 	}
+	containers := containerRows(rep, s.cfg())
 	s.render(w, "detail.html", map[string]any{
 		"Offer":      offer,
-		"Containers": containerRows(rep, s.cfg()),
-		"HostView":   hostViewOf(rep.Host, s.Now()), "DiskAcks": s.diskAckViews(rep),
+		"Containers": containers, "ContainerSummary": containerSummary(containers),
+		"HostView": hostViewOf(rep.Host, s.Now()), "DiskAcks": s.diskAckViews(rep),
 		"R": rep, "Status": rw, "Packages": open, "Ignored": ignored, "History": hist, "Trend": tr, "OpenUpdates": len(open),
 		"Seen": status.Ago(s.Now().Sub(cur.ReceivedAt)),
 		"Day":  day, "DayLabel": dayLabel(day), "Days": dayOptions(days, day),

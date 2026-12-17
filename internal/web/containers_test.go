@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -30,5 +31,17 @@ func TestIngestTracksContainers(t *testing.T) {
 	}
 	if page := send(now.Add(5 * time.Minute)); !strings.Contains(page, "Container kunde-cron-1: unhealthy: Ofelia steht") {
 		t.Error("zweiter Report muss kritisch sein")
+	}
+}
+
+func TestContainerSummary(t *testing.T) {
+	row := func(class, state, health string) containerRow {
+		return containerRow{Container: report.Container{State: state, Health: health}, Class: class}
+	}
+	got := containerSummary([]containerRow{row("", "running", "healthy"), row("", "running", ""),
+		row("", "exited", "healthy"), row("warn", "running", "unhealthy"), row("crit", "dead", "")})
+	want := []containerCount{{"crit", "1 kritisch"}, {"warn", "1 Warnung"}, {"ok", "1 healthy"}, {"off", "1 ohne Health-Info"}, {"off", "1 exited"}}
+	if !slices.Equal(got, want) {
+		t.Errorf("%v", got)
 	}
 }
