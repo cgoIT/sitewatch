@@ -520,6 +520,8 @@ func (s *Server) detail(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case p.Ignored:
 			d.Label, d.Class = "ausgeschlossen (Regel in der Agent-Konfiguration)", "off"
+		case p.Status == "up-to-date":
+			d.Label, d.Class = "kein Update verfügbar", "off"
 		case p.Status == "update-possible":
 			d.Label, d.Class = "neue Hauptversion, manuell prüfen", "info"
 		}
@@ -540,7 +542,7 @@ func (s *Server) detail(w http.ResponseWriter, r *http.Request) {
 		"Offer":      offer,
 		"Containers": containers, "ContainerSummary": containerSummary(containers),
 		"HostView": hostViewOf(rep.Host, s.Now()), "DiskAcks": s.diskAckViews(rep),
-		"R": rep, "Status": rw, "Packages": open, "Ignored": ignored, "History": hist, "Trend": tr, "OpenUpdates": len(open),
+		"R": rep, "Status": rw, "Packages": open, "Ignored": ignored, "History": hist, "Trend": tr, "OpenUpdates": rep.Site.OpenUpdates(),
 		"Seen": status.Ago(s.Now().Sub(cur.ReceivedAt)),
 		"Day":  day, "DayLabel": dayLabel(day), "Days": dayOptions(days, day),
 		"Maintenance": maintenanceLabel(rep.Site.MaintenanceMode, rep.Site.MaintenanceSince),

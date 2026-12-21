@@ -40,6 +40,9 @@ func TestEvaluate(t *testing.T) {
 		{"backup frisch", func(r *report.Report) { r.Site.LastBackup = ptr(now.Add(-2 * time.Hour)) }, time.Minute, OK},
 		{"tls genau an der Schwelle", func(r *report.Report) { r.Site.TLSExpires = ptr(now.Add(cfg.TLSWarn)) }, time.Minute, OK},
 		{"backup genau an der Schwelle", func(r *report.Report) { r.Site.LastBackup = ptr(now.Add(-cfg.BackupMax)) }, time.Minute, OK},
+		{"aufgegeben, aber aktuell", func(r *report.Report) {
+			r.Site.Outdated = []report.Package{{Name: "a", Status: "up-to-date", Abandoned: true}}
+		}, time.Minute, OK},
 		{"nur ausgeschlossene Updates", func(r *report.Report) { r.Site.Outdated = []report.Package{{Name: "a", Ignored: true}} }, time.Minute, OK},
 		{"gemischte Updates", func(r *report.Report) {
 			r.Site.Outdated = []report.Package{{Name: "a", Ignored: true}, {Name: "b"}}

@@ -177,7 +177,8 @@ type Package struct {
 	Installed string `json:"installed"`
 	Latest    string `json:"latest"`
 	// Status stammt von "composer outdated": "semver-safe-update" (innerhalb der
-	// Constraints) oder "update-possible" (neue Hauptversion außerhalb).
+	// Constraints), "update-possible" (neue Hauptversion außerhalb) oder "up-to-date"
+	// (kein Update; composer listet das Paket nur, weil es aufgegeben ist).
 	Status    string `json:"status"`
 	Abandoned bool   `json:"abandoned,omitempty"`
 	// Ignored: per Regel in der Agent-Konfiguration ausgeschlossen (z. B. keine neue Hauptversion); zählt nicht als offenes Update.
@@ -214,7 +215,7 @@ func (d Disk) Bad() int {
 func (s Site) OpenUpdates() int {
 	n := 0
 	for _, p := range s.Outdated {
-		if !p.Ignored {
+		if !p.Ignored && p.Status != "up-to-date" {
 			n++
 		}
 	}
