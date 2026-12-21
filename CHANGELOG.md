@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.18.0](https://github.com/cgoIT/sitewatch/compare/v1.17.0...v1.18.0) (2026-12-21)
+
+
+### Features
+
+* Container-Liste einklappbar, mit Zählern im Kopf und Hervorhebung von Befunden ([6251159](https://github.com/cgoIT/sitewatch/commit/6251159e8e7fb47babe848659011ac1d71b12bfa))
+
+
+### Bug Fixes
+
+* aufgegebene, aber aktuelle Pakete nicht als offenes Update zählen ([8c4349d](https://github.com/cgoIT/sitewatch/commit/8c4349de6c7a8e65bd27680857a79329a575424b))
+
 ## [1.17.0](https://github.com/cgoIT/sitewatch/compare/v1.16.0...v1.17.0) (2026-12-14)
 
 
