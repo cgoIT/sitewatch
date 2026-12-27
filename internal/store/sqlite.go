@@ -50,7 +50,7 @@ const baseVersion = 1
 
 // migrations: Eintrag i hebt die Datenbank von Version baseVersion+i auf baseVersion+i+1. Jeder läuft in einer eigenen Transaktion
 // zusammen mit dem Setzen der Version, ein Fehler lässt die Datenbank unverändert.
-var migrations = []func(tx *sql.Tx) error{migrateUptime, migratePush, migrateDiskHealth, migrateFavicon, migrateDiskAcks, migrateDiskWear, migrateTraffic, migrateErrorsKnown}
+var migrations = []func(tx *sql.Tx) error{migrateUptime, migratePush, migrateDiskHealth, migrateFavicon, migrateDiskAcks, migrateDiskWear, migrateTraffic, migrateErrorsKnown, migrateTrafficClasses}
 
 // migrate bringt die Datenbank auf die aktuelle Version. Eine neuere Datenbank (Programm zurückgerollt) wird nicht angefasst.
 // Die Version wird je Schritt innerhalb der Transaktion gelesen: Starten zwei Prozesse gleichzeitig, führt nur einer eine Migration aus.
@@ -186,10 +186,10 @@ func (s *SQLite) save(e Entry, level int) error {
 		return err
 	}
 	sm := SampleOf(e, level)
-	if _, err := tx.Exec(`INSERT OR REPLACE INTO samples(site_id, at, level, disk, updates, errors, migrations, cron_age, backup_age, contao, php, mariadb, nginx, bad_sectors, raid_missing, requests, http_5xx, errors_known)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+	if _, err := tx.Exec(`INSERT OR REPLACE INTO samples(site_id, at, level, disk, updates, errors, migrations, cron_age, backup_age, contao, php, mariadb, nginx, bad_sectors, raid_missing, requests, http_5xx, errors_known, traffic_classes)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		id, sm.At.Unix(), sm.Level, nullInt(sm.DiskFreePct), sm.OpenUpdates, sm.Errors, nullInt(sm.PendingMigrations),
-		nullInt(sm.CronAgeSec), nullInt(sm.BackupAgeSec), sm.Contao, sm.PHP, sm.MariaDB, sm.Nginx, nullInt(sm.BadSectors), nullInt(sm.RaidMissing), nullInt(sm.Requests), nullInt(sm.HTTP5xx), nullInt(sm.ErrorsKnown)); err != nil {
+		nullInt(sm.CronAgeSec), nullInt(sm.BackupAgeSec), sm.Contao, sm.PHP, sm.MariaDB, sm.Nginx, nullInt(sm.BadSectors), nullInt(sm.RaidMissing), nullInt(sm.Requests), nullInt(sm.HTTP5xx), nullInt(sm.ErrorsKnown), sm.TrafficClasses); err != nil {
 		return err
 	}
 	for _, d := range e.Report.Host.Disks {
@@ -289,18 +289,20 @@ func (s *SQLite) Days(siteID string) ([]string, error) {
 	return out, rows.Err()
 }
 
-const sampleCols = "at, level, disk, updates, errors, migrations, cron_age, backup_age, contao, php, mariadb, nginx, bad_sectors, raid_missing, requests, http_5xx, errors_known"
+const sampleCols = "at, level, disk, updates, errors, migrations, cron_age, backup_age, contao, php, mariadb, nginx, bad_sectors, raid_missing, requests, http_5xx, errors_known, traffic_classes"
 
 // scanSample liest eine Zeile mit sampleCols; lead nimmt davor stehende Spalten auf (z. B. site_id).
 func scanSample(sc interface{ Scan(...any) error }, lead ...any) (Sample, error) {
 	var sm Sample
 	var at int64
 	var disk, mig, cron, backup, bad, raid, reqs, e5, known sql.NullInt64
-	dest := append(lead, &at, &sm.Level, &disk, &sm.OpenUpdates, &sm.Errors, &mig, &cron, &backup, &sm.Contao, &sm.PHP, &sm.MariaDB, &sm.Nginx, &bad, &raid, &reqs, &e5, &known)
+	var classes sql.NullString // Punkte von vor der Spalte
+	dest := append(lead, &at, &sm.Level, &disk, &sm.OpenUpdates, &sm.Errors, &mig, &cron, &backup, &sm.Contao, &sm.PHP, &sm.MariaDB, &sm.Nginx, &bad, &raid, &reqs, &e5, &known, &classes)
 	if err := sc.Scan(dest...); err != nil {
 		return sm, err
 	}
 	sm.At = time.Unix(at, 0).UTC()
+	sm.TrafficClasses = classes.String
 	sm.DiskFreePct, sm.PendingMigrations, sm.CronAgeSec, sm.BackupAgeSec = ptr(disk), ptr(mig), ptr(cron), ptr(backup)
 	sm.BadSectors, sm.RaidMissing, sm.Requests, sm.HTTP5xx, sm.ErrorsKnown = ptr(bad), ptr(raid), ptr(reqs), ptr(e5), ptr(known)
 	return sm, nil
@@ -329,7 +331,7 @@ func (s *SQLite) History(siteID string, limit int) ([]Sample, error) {
 
 // Baselines liefert je Site den ältesten Punkt ab since (Vergleichswert für Trendpfeile). Sites ohne Punkt fehlen.
 func (s *SQLite) Baselines(since time.Time) (map[string]Sample, error) {
-	rows, err := s.db.Query(`SELECT s.site_id, s.at, s.level, s.disk, s.updates, s.errors, s.migrations, s.cron_age, s.backup_age, s.contao, s.php, s.mariadb, s.nginx, s.bad_sectors, s.raid_missing, s.requests, s.http_5xx, s.errors_known
+	rows, err := s.db.Query(`SELECT s.site_id, s.at, s.level, s.disk, s.updates, s.errors, s.migrations, s.cron_age, s.backup_age, s.contao, s.php, s.mariadb, s.nginx, s.bad_sectors, s.raid_missing, s.requests, s.http_5xx, s.errors_known, s.traffic_classes
 		FROM samples s JOIN (SELECT site_id, MIN(at) m FROM samples WHERE at >= ? GROUP BY site_id) x ON s.site_id = x.site_id AND s.at = x.m`, since.Unix())
 	if err != nil {
 		return nil, err

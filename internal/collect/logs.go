@@ -185,6 +185,7 @@ type accessLine struct {
 	Status     int       `json:"status"`
 	RemoteAddr string    `json:"remote_addr"`
 	UserAgent  string    `json:"user_agent"`
+	Request    *string   `json:"request"` // "$request", z. B. "GET /pfad?x HTTP/1.1"; nil = das Logformat hat das Feld nicht
 }
 
 // ownUserAgent erkennt Sitewatch selbst und seine Agenten; "Sitewatch-Uptime" senden ältere Versionen.
@@ -192,14 +193,17 @@ func ownUserAgent(ua string) bool {
 	return strings.HasPrefix(ua, "Sitewatch/") || strings.HasPrefix(ua, "Sitewatch-Agent/") || ua == "Sitewatch-Uptime"
 }
 
-// ReadTraffic zählt die Zugriffe der letzten window im nginx-Access-Log des Website-Stacks (eine JSON-Zeile je Anfrage). Nur Summen.
+// ReadTraffic zählt die Zugriffe der letzten window im nginx-Access-Log des Website-Stacks (eine JSON-Zeile je Anfrage),
+// je Klasse von Absendern (classify) mit den häufigsten bereinigten Pfaden (cleanPath). Nur Aggregate.
 // Nicht gezählt: Anfragen vom Server selbst (FPM-Ping, Cron-Aufruf), Aufrufe von Sitewatch und seinen Agenten und
 // User-Agents, die einen Eintrag aus ignoreUA enthalten (eigene Monitore).
-// nil ohne Fehler = kein Access-Log vorhanden.
+// nil ohne Fehler = kein Access-Log vorhanden. Fehlt nur das Feld request, kommen Zahlen ohne Pfade und zugleich ein Fehler.
 // shortcut: liest die Dateien des Zeitfensters jedes Mal ganz (heute + gestern); bei sehr großen Logs die Startposition per Bisektion suchen.
 func ReadTraffic(logs string, now time.Time, window time.Duration, ignoreUA []string) (*report.Traffic, error) {
 	since := now.Add(-window)
 	var t *report.Traffic
+	stats := newTrafficStats()
+	counted, withRequest := 0, 0
 	for _, name := range []string{filepath.Join(logs, "nginx", "access.log"), filepath.Join(logs, "nginx", "backup", "access.log.1")} {
 		f, err := os.Open(name)
 		if errors.Is(err, os.ErrNotExist) {
@@ -237,6 +241,11 @@ func ReadTraffic(logs string, now time.Time, window time.Duration, ignoreUA []st
 			case 5:
 				t.Status5xx++
 			}
+			counted++
+			if l.Request != nil {
+				withRequest++
+			}
+			stats.add(l)
 		}
 		err = sc.Err()
 		f.Close()
@@ -246,6 +255,12 @@ func ReadTraffic(logs string, now time.Time, window time.Duration, ignoreUA []st
 		if lines > 0 && parsed == 0 {
 			return nil, fmt.Errorf("%s hat kein bekanntes Format (erwartet: eine JSON-Zeile je Anfrage mit time und status)", name)
 		}
+	}
+	if t != nil {
+		t.Classes, t.Bots = stats.result()
+	}
+	if counted > 0 && withRequest == 0 {
+		return t, errors.New(`keine Pfade: dem nginx-Logformat fehlt das Feld "request"`)
 	}
 	return t, nil
 }

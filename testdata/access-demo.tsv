@@ -1,0 +1,18 @@
+# BEISPIELDATEN für scripts/demo.sh, alles erfunden. Spalten (Tabulator): Anzahl, Status, Anfrage, User-Agent.
+40	200	GET / HTTP/1.1	Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36
+18	200	GET /kontakt?name=beispiel HTTP/1.1	Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Mobile/15E148
+12	200	GET /aktuelles/sommerfest-2026 HTTP/1.1	Mozilla/5.0 (X11; Linux x86_64) Firefox/141.0
+3	404	GET /alt/seite HTTP/1.1	Mozilla/5.0 (X11; Linux x86_64) Firefox/141.0
+4	200	GET /opt-in/nc-9f86d081884c7d659a2f HTTP/1.1	Mozilla/5.0 (X11; Linux x86_64) Firefox/141.0
+14	200	GET / HTTP/1.1	Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)
+9	200	GET /aktuelles/sommerfest-2026 HTTP/1.1	Mozilla/5.0 (compatible; bingbot/2.0)
+11	200	GET /aktuelles/sommerfest-2026 HTTP/1.1	Mozilla/5.0 (compatible; GPTBot/1.3; +https://openai.com/gptbot)
+6	200	GET /ueber-uns HTTP/1.1	Mozilla/5.0 (compatible; ClaudeBot/1.0)
+5	200	GET /kontakt HTTP/1.1	Mozilla/5.0 (compatible; ChatGPT-User/1.0; +https://openai.com/bot)
+4	200	GET / HTTP/1.1	Mozilla/5.0 (compatible; PerplexityBot/1.0)
+7	200	GET /sitemap.xml HTTP/1.1	Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)
+24	200	GET / HTTP/1.1	Better Stack Better Uptime Bot Mozilla/5.0
+8	404	GET /wp-login.php HTTP/1.1	curl/8.5.0
+5	500	GET /suche HTTP/1.1	python-requests/2.32
+2	200	GET /robots.txt HTTP/1.1	-
+6	200	GET /files/logo.png HTTP/1.1	Mozilla/5.0 (Windows NT 10.0; Win64; x64)

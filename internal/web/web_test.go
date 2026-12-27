@@ -535,6 +535,64 @@ func TestDetailShowsKnownCSPCount(t *testing.T) {
 	}
 }
 
+// Beispieldaten.
+func TestTrafficPage(t *testing.T) {
+	srv, tok, now := setup(t)
+	count := report.TrafficCount{Requests: 7, Status4xx: 1}
+	rep := report.Report{Schema: 1, CollectedAt: now, Site: report.Site{ID: "kunde-c", Name: "Kunde C", Kind: "contao", Traffic: &report.Traffic{Requests: 9,
+		Classes: []report.TrafficClass{
+			{Class: "browser", TrafficCount: count, Paths: []report.TrafficPath{{Path: "/kontakt<b>", TrafficCount: count}}},
+			{Class: "ai-training", TrafficCount: report.TrafficCount{Requests: 2}, Paths: []report.TrafficPath{{Path: "/nur-ki", TrafficCount: count}}},
+		},
+		Bots: []report.TrafficBot{{Name: "GPTBot", Class: "ai-training", TrafficCount: count}},
+	}}}
+	if w := post(srv, tok, rep); w.Code != http.StatusNoContent {
+		t.Fatalf("Ingest: %d %s", w.Code, w.Body.String())
+	}
+	get := func(url string) string {
+		t.Helper()
+		w := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(w, httptest.NewRequest("GET", url, nil))
+		if w.Code != 200 {
+			t.Fatalf("%s: %d", url, w.Code)
+		}
+		return w.Body.String()
+	}
+	body := get("/sites/kunde-c/traffic")
+	for _, want := range []string{"KI-Training", "GPTBot", "/kontakt&lt;b&gt;", "/nur-ki", `<path class="c-browser" d="M`, "fälschbar"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("fehlt: %q", want)
+		}
+	}
+	if body = get("/sites/kunde-c/traffic?class=browser"); strings.Contains(body, "/nur-ki") || !strings.Contains(body, "/kontakt") {
+		t.Error("Filter nach Klasse greift nicht")
+	}
+	if !strings.Contains(get("/sites/kunde-c"), `href="/sites/kunde-c/traffic"`) {
+		t.Error("Link auf der Detailseite fehlt")
+	}
+
+	for name, bad := range map[string]func(tr *report.Traffic){
+		"Klasse":  func(tr *report.Traffic) { tr.Classes[0].Class = "x" },
+		"doppelt": func(tr *report.Traffic) { tr.Classes[1].Class = "browser" },
+		"Query":   func(tr *report.Traffic) { tr.Classes[0].Paths[0].Path = "/a?b" },
+		"relativ": func(tr *report.Traffic) { tr.Classes[0].Paths[0].Path = "a" },
+		"Länge":   func(tr *report.Traffic) { tr.Classes[0].Paths[0].Path = "/" + strings.Repeat("a", 200) },
+		"Anzahl":  func(tr *report.Traffic) { tr.Classes[0].Paths = make([]report.TrafficPath, 21) },
+		"negativ": func(tr *report.Traffic) { tr.Bots[0].Requests = -1 },
+		"Name":    func(tr *report.Traffic) { tr.Bots[0].Name = "a\nb" },
+	} {
+		data, _ := json.Marshal(rep)
+		var c report.Report
+		if err := json.Unmarshal(data, &c); err != nil {
+			t.Fatal(err)
+		}
+		bad(c.Site.Traffic)
+		if c.Validate(now) == nil {
+			t.Errorf("%s: Fehler erwartet", name)
+		}
+	}
+}
+
 func TestDetailShowsTrafficAndHostJournal(t *testing.T) {
 	srv, tok, now := setup(t)
 	rep := report.Report{Schema: 1, CollectedAt: now, Site: report.Site{ID: "kunde-c", Name: "Kunde C", Kind: "contao", Traffic: &report.Traffic{Requests: 18667, Status4xx: 1884}},

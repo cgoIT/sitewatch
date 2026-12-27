@@ -6,7 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // SchemaVersion ist die aktuelle Version des Report-Formats.
@@ -230,11 +233,95 @@ type Advisory struct {
 	Link    string `json:"link,omitempty"`
 }
 
-// Traffic: Zugriffe laut nginx-Access-Log in den letzten 24 Stunden. Nur Summen, keine Adressen und keine Pfade.
+// Traffic: Zugriffe laut nginx-Access-Log in den letzten 24 Stunden. Nur Aggregate: Adressen, User-Agents, Referrer
+// und Query-Strings verlassen den Server nicht, Pfade nur bereinigt und ab mehreren Aufrufen.
 type Traffic struct {
 	Requests  int `json:"requests"`
 	Status4xx int `json:"status_4xx"`
 	Status5xx int `json:"status_5xx"`
+	// Beide fehlen bei älteren Agenten.
+	Classes []TrafficClass `json:"classes,omitempty"`
+	Bots    []TrafficBot   `json:"bots,omitempty"`
+}
+
+// TrafficCount zählt Anfragen und Fehlerantworten.
+type TrafficCount struct {
+	Requests  int `json:"requests"`
+	Status4xx int `json:"status_4xx,omitempty"`
+	Status5xx int `json:"status_5xx,omitempty"`
+}
+
+// TrafficClass sind die Zugriffe einer Klasse von Absendern (siehe ClientClasses).
+type TrafficClass struct {
+	Class string `json:"class"`
+	TrafficCount
+	Static int           `json:"static,omitempty"` // davon statische Dateien (nicht in Paths)
+	Paths  []TrafficPath `json:"paths,omitempty"`
+}
+
+// TrafficPath ist ein bereinigter Pfad.
+type TrafficPath struct {
+	Path string `json:"path"`
+	TrafficCount
+}
+
+// TrafficBot ist ein erkannter Bot; Name stammt aus der Tabelle des Agenten, nie aus dem User-Agent.
+type TrafficBot struct {
+	Name  string `json:"name"`
+	Class string `json:"class"`
+	TrafficCount
+}
+
+// ClientClasses sind alle Klassen in Anzeigereihenfolge.
+var ClientClasses = []struct{ Key, Label string }{
+	{"browser", "Browser"}, {"search", "Suchmaschine"}, {"ai-training", "KI-Training"}, {"ai-user", "KI-Abruf im Nutzerauftrag"},
+	{"ai-search", "KI-Suche"}, {"seo", "SEO-Bot"}, {"monitoring", "Monitoring"}, {"bot", "Sonstiger Bot"}, {"unknown", "Unbekannt"},
+}
+
+// ClassLabel liefert den deutschen Namen einer Klasse; "" = unbekannter Schlüssel.
+func ClassLabel(key string) string {
+	for _, c := range ClientClasses {
+		if c.Key == key {
+			return c.Label
+		}
+	}
+	return ""
+}
+
+// Obergrenzen eines Reports; der Agent sendet weniger.
+const (
+	maxTrafficPaths = 20
+	maxTrafficBots  = 50
+	MaxPathRunes    = 160
+)
+
+func (t *Traffic) validate() error {
+	bad := errors.New("Zugriffszahlen ungültig")
+	badCount := func(c TrafficCount) bool { return badInt(&c.Requests) || badInt(&c.Status4xx) || badInt(&c.Status5xx) }
+	text := func(s string, max int) bool {
+		return s != "" && utf8.RuneCountInString(s) <= max && !strings.ContainsFunc(s, unicode.IsControl)
+	}
+	if badCount(TrafficCount{t.Requests, t.Status4xx, t.Status5xx}) || len(t.Classes) > len(ClientClasses) || len(t.Bots) > maxTrafficBots {
+		return bad
+	}
+	seen := map[string]bool{}
+	for _, c := range t.Classes {
+		if ClassLabel(c.Class) == "" || seen[c.Class] || badCount(c.TrafficCount) || badInt(&c.Static) || len(c.Paths) > maxTrafficPaths {
+			return bad
+		}
+		seen[c.Class] = true
+		for _, p := range c.Paths {
+			if !text(p.Path, MaxPathRunes) || p.Path[0] != '/' || strings.ContainsAny(p.Path, "?#") || badCount(p.TrafficCount) {
+				return bad
+			}
+		}
+	}
+	for _, b := range t.Bots {
+		if !text(b.Name, 64) || ClassLabel(b.Class) == "" || badCount(b.TrafficCount) {
+			return bad
+		}
+	}
+	return nil
 }
 
 // LogError ist eine gruppierte Fehlermeldung aus dem Log (Contao, PHP, nginx; bei Host-Einträgen der Kernel).
@@ -304,8 +391,10 @@ func (r *Report) Validate(now time.Time) error {
 	if len(r.Errors) > 100 || len(r.Site.Outdated) > 1000 || len(r.Site.Advisories) > 200 || len(r.Site.Problems) > 50 {
 		return errors.New("zu viele Einträge im Report")
 	}
-	if t := r.Site.Traffic; t != nil && (badInt(&t.Requests) || badInt(&t.Status4xx) || badInt(&t.Status5xx)) {
-		return errors.New("Zugriffszahlen ungültig")
+	if t := r.Site.Traffic; t != nil {
+		if err := t.validate(); err != nil {
+			return err
+		}
 	}
 	if badInt(r.ErrorsKnown) {
 		return errors.New("errors_known ungültig")

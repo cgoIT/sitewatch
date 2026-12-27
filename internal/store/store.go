@@ -5,6 +5,7 @@
 package store
 
 import (
+	"encoding/json"
 	"time"
 
 	"sitewatch/internal/report"
@@ -30,6 +31,7 @@ type Sample struct {
 	BadSectors        *int   // Summe über alle Platten (SMART); bei verdichteten Punkten das Maximum im Block
 	RaidMissing       *int   // fehlende Platten in allen RAID-Verbünden; bei verdichteten Punkten das Maximum im Block
 	Requests, HTTP5xx *int   // Zugriffe und 5xx-Antworten der letzten 24 Stunden (nginx-Access-Log); nil = nicht erfasst; verdichtet: 5xx das Maximum im Block
+	TrafficClasses    string // JSON: je Klasse [Anfragen, 4xx, 5xx] der letzten 24 Stunden; "" = nicht erfasst; verdichtet: der letzte Wert
 	WearPct           *int   // nur in Plattenreihen (web), nie aus samples
 	WrittenBytes      *int64 // dito; in der Kurve „pro Tag“ die Differenz der Tageswerte
 	Contao, PHP       string
@@ -49,6 +51,14 @@ func SampleOf(e Entry, level int) Sample {
 	}
 	if t := r.Site.Traffic; t != nil {
 		s.Requests, s.HTTP5xx = &t.Requests, &t.Status5xx
+		if len(t.Classes) > 0 {
+			m := map[string][3]int{}
+			for _, c := range t.Classes {
+				m[c.Class] = [3]int{c.Requests, c.Status4xx, c.Status5xx}
+			}
+			data, _ := json.Marshal(m) // eine Map aus Zahlen lässt sich immer kodieren
+			s.TrafficClasses = string(data)
+		}
 	}
 	age := func(t *time.Time) *int {
 		if t == nil {
