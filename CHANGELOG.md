@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.19.0](https://github.com/cgoIT/sitewatch/compare/v1.18.0...v1.19.0) (2026-12-27)
+
+
+### Features
+
+* Zugriffsanalyse je Site (wer ruft was ab) ([3582165](https://github.com/cgoIT/sitewatch/commit/358216541c35c9df1ba03bb91faf43255f5c8961))
+* Zugriffsanalyse je Site (wer ruft was ab) ([f32da6e](https://github.com/cgoIT/sitewatch/commit/f32da6ed4e0d602975293b7e826aeaccf37f082b))
+
 ## [1.18.0](https://github.com/cgoIT/sitewatch/compare/v1.17.0...v1.18.0) (2026-12-21)
 
 
