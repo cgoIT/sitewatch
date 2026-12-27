@@ -16,12 +16,28 @@ konnte, steht in der Detailansicht unter „Nicht ermittelt“.
 
 Mit gesetztem `SITE_DIR` liest der Agent zusätzlich Fehler aus `logs/nginx/error.log`, `logs/php/error.log` und
 `logs/php/fpm-error.log` (nur `error` und höher bzw. PHP Fatal/Parse error; die Sperrregel „access forbidden by rule“ zählt nicht)
-sowie die Zugriffe der letzten 24 Stunden aus `logs/nginx/access.log` als Summen (Anfragen, 4xx, 5xx). Adressen und Pfade der
-Besucher verlassen den Server nicht.
+sowie die Zugriffe der letzten 24 Stunden aus `logs/nginx/access.log` als Summen (Anfragen, 4xx, 5xx) und als Zugriffsanalyse
+(siehe unten). IP-Adressen, User-Agents, Referrer, Query-Strings und Benutzerdaten verlassen den Server nicht.
 
 Nicht gezählt werden Anfragen vom Server selbst und von Sitewatch und seinen Agenten (beim Update zuerst die Agenten
 aktualisieren, ältere zählen Aufrufe von `Sitewatch/<Version>` mit). Eigene Monitore (z. B. Uptime Kuma) schließt man auf der
 Agentenseite über ihren User-Agent aus (`ignore_user_agents`; ältere Agenten übergehen die Liste ohne Fehler und zählen weiter mit).
+
+### Zugriffsanalyse (wer ruft was ab)
+
+Die Detailseite verlinkt bei „Zugriffe“ die Unterseite mit Verteilung und Verlauf je Klasse, Top-Bots und Top-Pfaden.
+
+- **Klassen:** Browser, Suchmaschine, KI-Training, KI-Abruf im Nutzerauftrag, KI-Suche, SEO-Bot, Monitoring, sonstiger Bot, unbekannt.
+  Grundlage ist allein der User-Agent (Tabelle in `internal/collect/useragent.go`); er ist frei fälschbar.
+- **Pfade:** Der Agent liest das Feld `request` (`"$request"` in nginx). Fehlt es im Logformat, steht das unter „Nicht ermittelt“.
+  Er schneidet Query und Fragment ab, ersetzt E-Mail-Adressen, UUIDs, Hashes, lange Zahlen und Token durch Platzhalter, kürzt auf
+  160 Zeichen und meldet einen Pfad erst ab 3 Aufrufen, je Klasse die 20 häufigsten. Namen in Pfaden (`/mitglied/max-muster`)
+  erkennt keine Regel. Bei sehr vielen verschiedenen Pfaden sind die Zahlen Untergrenzen.
+- **Statische Dateien** (CSS, JS, Bilder, Fonts) zählen mit, stehen aber nicht in den Top-Pfaden. Was nginx nicht loggt
+  (`access_log off`), fehlt überall.
+- **Speicherung:** je Verlaufspunkt die Zahlen je Klasse (jeweils das 24-Stunden-Fenster, nichts wird addiert), Pfade und Bots nur
+  im letzten Stand und in den Tagesständen.
+- **Update:** erst Sitewatch, dann die Agenten. Ein älteres Sitewatch nimmt die Reports an, verwirft die neuen Felder aber.
 
 ## Host-Einträge
 

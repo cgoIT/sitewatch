@@ -58,6 +58,17 @@ J
   echo "[$(ago 200)] app.ERROR: Cron job failed [] []"
 } > "$DEMO/sites/kunde-c/var/logs/prod-demo.log"
 
+# kunde-c: Access-Log eines Website-Stacks (<SITE_DIR>/logs) aus den Beispieldaten in testdata/
+mkdir -p "$DEMO/sites/kunde-c/logs/nginx"
+n=0
+while IFS=$'\t' read -r count status request ua; do
+  case $count in \#*) continue ;; esac
+  for _ in $(seq "$count"); do
+    n=$((n + 1))
+    printf '{"time":"%s","remote_addr":"192.0.2.1","request":"%s","status":%s,"user_agent":"%s"}\n' "$(ago $((n % 600 + 1)))" "$request" "$status" "$ua"
+  done
+done < testdata/access-demo.tsv > "$DEMO/sites/kunde-c/logs/nginx/access.log"
+
 # seite-f: reine PHP-Seite mit altem PHP (Stub)
 mkdir -p "$DEMO/sites/seite-f"
 
@@ -93,7 +104,15 @@ run() { # id name kind url [weitere agent-flags]
 }
 run eigene-seite-a "Eigene Seite A" contao https://seite-a.example
 run kunde-b        "Kunde B"        contao https://kunde-b.example
-run kunde-c        "Kunde C"        contao https://kunde-c.example
+# kunde-c über eine Konfigurationsdatei: nur so lässt sich SITE_DIR (Access-Log) setzen.
+cat > "$DEMO/kunde-c.json" <<J
+{"sitewatch":"http://127.0.0.1:$PORT","composer":"$ROOT/testdata/bin/composer","sites":[{"id":"kunde-c","name":"Kunde C","kind":"contao",
+ "url":"https://kunde-c.example","path":"$DEMO/sites/kunde-c","env":{"SITE_DIR":"$DEMO/sites/kunde-c"},"host":true,"token":"$(cat "$DEMO/token-kunde-c")"}]}
+J
+chmod 600 "$DEMO/kunde-c.json" # enthält das Token
+out=$("$DEMO/bin/agent" -once -config "$DEMO/kunde-c.json" 2>&1) || fail "Agent kunde-c: $out"
+echo "$out"
+[[ $out == *"Report gesendet (kunde-c,"* ]] || fail "Report für kunde-c nicht angenommen"
 run seite-f        "Einfache PHP-Seite F" php https://seite-f.example -php "$ROOT/testdata/bin/php-8.1"
 # kunde-h ist registriert, hat aber nie gemeldet
 

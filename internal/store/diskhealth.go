@@ -10,14 +10,21 @@ func migrateTraffic(tx *sql.Tx) error { return addSampleCols(tx, "requests", "ht
 // migrateErrorsKnown: als bekannt ausgeblendete CSP-Meldungen je Verlaufspunkt.
 func migrateErrorsKnown(tx *sql.Tx) error { return addSampleCols(tx, "errors_known") }
 
+// migrateTrafficClasses: Zugriffe je Klasse von Absendern (JSON).
+func migrateTrafficClasses(tx *sql.Tx) error { return addSampleColsType(tx, "TEXT", "traffic_classes") }
+
 func addSampleCols(tx *sql.Tx, cols ...string) error {
+	return addSampleColsType(tx, "INTEGER", cols...)
+}
+
+func addSampleColsType(tx *sql.Tx, typ string, cols ...string) error {
 	for _, col := range cols { // idempotent, wie die übrigen Migrationen
 		var n int
 		if err := tx.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('samples') WHERE name=?`, col).Scan(&n); err != nil {
 			return err
 		}
 		if n == 0 {
-			if _, err := tx.Exec(`ALTER TABLE samples ADD COLUMN ` + col + ` INTEGER`); err != nil {
+			if _, err := tx.Exec(`ALTER TABLE samples ADD COLUMN ` + col + " " + typ); err != nil {
 				return err
 			}
 		}

@@ -81,7 +81,7 @@
       <dt>Letzter Cron-Lauf</dt><dd class="mono">{{if .R.Site.CronLastRun}}{{fmtTime .R.Site.CronLastRun}}{{else}}–{{end}}</dd>
       <dt>Offene Migrationen</dt><dd class="mono">{{if .R.Site.PendingMigrations}}{{.R.Site.PendingMigrations}}{{else}}–{{end}}</dd>
       <dt>Wartungsmodus</dt><dd class="mono">{{.Maintenance}}</dd>
-      <dt>Zugriffe (24 Std.)</dt><dd class="mono">{{with .R.Site.Traffic}}{{.Requests}}, davon {{.Status4xx}}× 4xx und {{.Status5xx}}× 5xx{{else}}–{{end}}</dd>
+      <dt>Zugriffe (24 Std.)</dt><dd class="mono">{{with .R.Site.Traffic}}{{.Requests}}, davon {{.Status4xx}}× 4xx und {{.Status5xx}}× 5xx · <a href="/sites/{{$.R.Site.ID}}/traffic{{if $.Day}}?day={{$.Day}}{{end}}">wer ruft was ab?</a>{{else}}–{{end}}</dd>
       <dt>Pakete insgesamt</dt><dd class="mono">{{.R.Site.PackagesTotal}}</dd>
     </dl></div></section>
     {{end}}

@@ -90,6 +90,7 @@ func New(s store.Store, cfg status.Config) *Server {
 		"kinds":       func() []string { return []string{"contao", "php", "host"} },
 		"div60":       func(n int) int { return n / 60 },
 		"has":         func(list []string, s string) bool { return slices.Contains(list, s) },
+		"classLabel":  report.ClassLabel,
 		"fmtTB":       func(b int64) string { return fmt.Sprintf("%.1f", float64(b)/1e12) },
 		"fmtDate":     func(t time.Time) string { return t.Local().Format("02.01.2006") },
 		"fmtTime":     func(t time.Time) string { return t.Local().Format("02.01. 15:04") },
@@ -104,6 +105,7 @@ func (s *Server) Handler() http.Handler {
 	ui.HandleFunc("GET /versions", s.matrixPage("versions"))
 	ui.HandleFunc("GET /parameters", s.matrixPage("parameters"))
 	ui.HandleFunc("GET /sites/{id}", s.detail)
+	ui.HandleFunc("GET /sites/{id}/traffic", s.traffic)
 	ui.HandleFunc("POST /sites/{id}/delete", s.siteDelete)
 	if s.Uptime != nil {
 		ui.HandleFunc("POST /sites/{id}/uptime", s.uptimeSet)

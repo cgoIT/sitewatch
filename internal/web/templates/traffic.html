@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sitewatch – Zugriffe {{.Name}}</title>{{template "css"}}
+<style>
+.c-browser{fill:#1F5FBF;background:#1F5FBF}.c-search{fill:#14855A;background:#14855A}.c-ai-training{fill:#B3261E;background:#B3261E}.c-ai-user{fill:#E3A008;background:#E3A008}.c-ai-search{fill:#8A4FC9;background:#8A4FC9}.c-seo{fill:#D9651B;background:#D9651B}.c-monitoring{fill:#1C9CB0;background:#1C9CB0}.c-bot{fill:#7A5C45;background:#7A5C45}.c-unknown{fill:#9AA3AF;background:#9AA3AF}
+.stackplot .ylab,.stackplot svg{height:160px}
+svg.bar{width:100%;min-width:80px;height:10px;display:block}
+.filter a{display:inline-block;margin:0 12px 4px 0;text-decoration:none;color:var(--muted)}.filter a.on{color:var(--accent);font-weight:600}
+td.path{overflow-wrap:anywhere}
+</style></head>
+<body>{{template "top" "overview"}}
+<main>
+<div>
+  <a href="/sites/{{.ID}}{{if .Day}}?day={{.Day}}{{end}}" style="font-size:13px;text-decoration:none">← {{.Name}}</a>
+  <h1 style="margin:8px 0 0;font-size:26px;font-weight:600">Zugriffe</h1>
+  <div class="muted" style="font-size:13px;margin-top:4px">Die Einordnung beruht allein auf dem User-Agent. Den kann jeder Absender frei wählen, die Angaben sind also fälschbar.</div>
+</div>
+{{if .Day}}<div class="banner" style="background:#E3ECFA;border-color:#1B4A99;color:#12326B">Tagesstand vom {{.DayLabel}}. <a href="?">Zum aktuellen Stand</a></div>{{end}}
+<section class="card"><h2>Verteilung nach Klasse <span class="muted" style="font-weight:400">· 24 Stunden{{with .Traffic}} · {{.Requests}} Anfragen{{end}}</span></h2>
+  {{if .Classes}}<div class="scroll"><table><thead><tr><th>Klasse</th><th style="width:35%">Anteil</th><th>Anfragen</th><th>4xx</th><th>5xx</th><th>davon statisch</th></tr></thead><tbody>
+  {{range .Classes}}<tr><td data-label="Klasse">{{.Label}}</td><td><svg class="bar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect class="c-{{.Key}}" width="{{printf "%.1f" .Share}}" height="10"/></svg></td><td class="mono" data-label="Anfragen">{{.Requests}}</td><td class="mono" data-label="4xx">{{.Status4xx}}</td><td class="mono" data-label="5xx">{{.Status5xx}}</td><td class="mono" data-label="davon statisch">{{.Static}}</td></tr>{{end}}
+  </tbody></table></div>
+  {{else}}<div class="pad muted">Keine Angaben je Klasse. Dafür braucht es ein Access-Log und einen aktuellen Agenten.</div>{{end}}</section>
+<section class="card"><h2>Verlauf je Klasse <span class="muted" style="font-weight:400">· letzte {{.Label}}</span>
+  <span class="ranges">{{range .Ranges}}<a href="?range={{.Days}}{{with $.Filter}}&amp;class={{.}}{{end}}{{with $.Day}}&amp;day={{.}}{{end}}"{{if eq .Days $.Days}} class="on"{{end}}>{{.Label}}</a>{{end}}</span></h2>
+  <div class="pad">{{if .Stack.Areas}}
+    <div class="plot stackplot"><div class="ylab"><span>{{.Stack.YTop}}</span><span>{{.Stack.YMid}}</span><span>0</span></div>
+    <svg viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="Anfragen je Klasse, gestapelt">{{range .Stack.Areas}}<path class="c-{{.Key}}" d="{{.Path}}"><title>{{.Label}}</title></path>{{end}}</svg></div>
+    <div class="xlab">{{range .XLabels}}<span>{{.}}</span>{{end}}</div>
+    <div class="legend">{{range .Stack.Areas}}<span class="c-{{.Key}} sw"></span> {{.Label}} {{end}}</div>
+    <div class="muted" style="font-size:12px;margin-top:4px">Jeder Punkt zeigt die 24 Stunden vor der Meldung.</div>
+  {{else}}<div class="muted">Keine Daten im Zeitraum.</div>{{end}}</div></section>
+<section class="card"><h2>Top-Bots <span class="muted" style="font-weight:400">· 24 Stunden</span></h2>
+  <div class="scroll"><table><thead><tr><th>Bot</th><th>Klasse</th><th>Anfragen</th><th>4xx</th><th>5xx</th></tr></thead><tbody>
+  {{range .Bots}}<tr><td data-label="Bot">{{.Name}}</td><td data-label="Klasse">{{classLabel .Class}}</td><td class="mono" data-label="Anfragen">{{.Requests}}</td><td class="mono" data-label="4xx">{{.Status4xx}}</td><td class="mono" data-label="5xx">{{.Status5xx}}</td></tr>
+  {{else}}<tr><td colspan="5" class="muted">Keine bekannten Bots.</td></tr>{{end}}
+  </tbody></table></div></section>
+<section class="card" id="pfade"><h2>Top-Pfade <span class="muted" style="font-weight:400">· 24 Stunden · ohne statische Dateien</span></h2>
+  <div class="pad filter"><a href="?range={{.Days}}{{with .Day}}&amp;day={{.}}{{end}}#pfade"{{if not .Filter}} class="on"{{end}}>Alle</a>{{range .AllClasses}}<a href="?range={{$.Days}}&amp;class={{.Key}}{{with $.Day}}&amp;day={{.}}{{end}}#pfade"{{if eq .Key $.Filter}} class="on"{{end}}>{{.Label}}</a>{{end}}
+    <div class="muted" style="font-size:12px;margin-top:4px">Nur Pfade mit mindestens 3 Aufrufen, je Klasse die 20 häufigsten. Query-Strings entfallen, erkennbar persönliche Teile sind Platzhalter.</div></div>
+  <div class="scroll"><table><thead><tr><th>Pfad</th><th>Anfragen</th><th>4xx</th><th>5xx</th></tr></thead><tbody>
+  {{range .Paths}}<tr><td class="mono path" data-label="Pfad">{{.Path}}</td><td class="mono" data-label="Anfragen">{{.Requests}}</td><td class="mono" data-label="4xx">{{.Status4xx}}</td><td class="mono" data-label="5xx">{{.Status5xx}}</td></tr>
+  {{else}}<tr><td colspan="4" class="muted">Keine Pfade.</td></tr>{{end}}
+  </tbody></table></div></section>
+</main>{{template "foot"}}</body></html>
