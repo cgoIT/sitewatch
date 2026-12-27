@@ -34,10 +34,10 @@ func TestClassify(t *testing.T) {
 
 func TestCleanPath(t *testing.T) {
 	for in, want := range map[string]string{
-		"/":                                      "/",
-		"/aktuelles/jahresbericht-2024-final":    "/aktuelles/jahresbericht-2024-final",
-		"/download/Jahresbericht-2024-Final.pdf": "/download/Jahresbericht-2024-Final.pdf",
-		"/login?token=beispiel":   "/login",
+		"/":                                                  "/",
+		"/aktuelles/jahresbericht-2024-final":                "/aktuelles/jahresbericht-2024-final",
+		"/download/Jahresbericht-2024-Final.pdf":             "/download/Jahresbericht-2024-Final.pdf",
+		"/login?token=beispiel":                              "/login",
 		"/reset/0123456789abcdef0123456789abcdef":            "/reset/{hash}",
 		"/opt-in/nc-9f86d081884c7d659a2f":                    "/opt-in/{hash}",
 		"/u/550e8400-e29b-41d4-a716-446655440000/edit":       "/u/{uuid}/edit",
