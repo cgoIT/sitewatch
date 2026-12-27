@@ -1,2 +1,4 @@
 # Fehlalarm: Zeichenvorrat einer Hex-Prüfung, kein Geheimnis (inzwischen ersetzt)
 521863cc3b11f3a508702eaa87d8a949744d7931:internal/agents/agents.go:generic-api-key:147
+# Fehlalarm: erfundener Token im Test der Pfadbereinigung (inzwischen ersetzt)
+f32da6ed4e0d602975293b7e826aeaccf37f082b:internal/collect/traffic_test.go:generic-api-key:40
